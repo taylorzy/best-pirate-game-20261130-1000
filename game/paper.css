@@ -24,6 +24,24 @@ dialog{padding:0;border:1px solid #8d805e;width:min(520px,calc(100% - 28px));max
 .roster strong,.orderlabel,.officerhero h2,.figurefoot h3,.pennant h3,.deckheading,.reportlist,.signalstrip,.itemrow,.dialoghead h2,.note,.endtext{overflow-wrap:anywhere}
 .roster strong,.officerhero h2,.figurefoot h3,.pennant h3,.itemrow strong,.orderlabel,.signalstrip h2,.reportlist li{white-space:pre-wrap}
 .pennant{max-width:44%}
+.pilotcard{border:1px solid #bfab80;border-left:4px solid #927240;background:#f5ebcf;padding:13px 16px;margin-bottom:12px;overflow-wrap:anywhere}
+.pilotcard .tag{display:flex;gap:7px;align-items:center;color:#62502d;letter-spacing:1.55px}
+.pilotcard .tag svg{width:18px;height:18px;color:#835e2f}
+.pilotcard h3{margin:4px 0;font:23px/1.15 var(--serif)}
+.pilotcard p{max-width:75ch;font-size:14px;line-height:1.45;color:#384e48}
+.pilotcard .flow{margin-top:10px}.pilotcard .quiet{margin-left:auto}
+.panelhead+.pilotcard{margin:0;border-top:0;border-right:0}
+.pilotmark{box-shadow:inset 3px 0 #9c6b32,inset 0 0 0 1px #b08548;background-color:#f3e1b9}
+.pilotmark:focus-visible{outline-offset:1px}
+.guidechoice{display:flex;align-items:center;gap:8px;margin:15px 0;color:#334e48;font-weight:600;font-size:14px}
+.guidechoice input{width:18px;height:18px;accent-color:var(--sea)}
+.passagebar,.practicebar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;border-block:1px solid var(--rule);padding:8px 0;margin-bottom:12px;font:16px var(--serif)}
+.practicebar{padding:8px 14px;background:#e0e5cf;justify-content:space-between;margin:12px 0 0}
+.watchstats{display:flex;gap:4px 13px;flex-wrap:wrap;color:var(--slate);font-size:12px}
+.signalcaption{margin-top:4px;color:#e6d8b6;font-size:14px;overflow-wrap:anywhere}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#practice-exit{margin:0 2.5vw 10px}
+@media(max-width:720px){.columns:has(.panelhead+.pilotcard)>section:has(.pilotcard){order:-1}.pilotcard{padding:10px 12px}.pilotcard button,.passagebar button{min-height:36px}.signalcaption{font-size:12px}}
 @media(max-width:720px){.navextras{gap:6px;flex:none}.mast{min-height:60px}.deckheading,.decktools{flex-wrap:wrap}.deckheading .decktools{gap:6px}}
 .deckview{background:#122c30;color:#f5e9c9;border-top:4px solid #ae7c4c;min-height:100svh}.deckview #masthead,.deckview #navigation{display:none}.deckview main{padding-inline:clamp(12px,2.35vw,40px);padding-bottom:12px}.deckheading,.deckbrand,.decktools,.playback,.signalstrip{display:flex;align-items:center;justify-content:space-between;gap:16px}.deckheading{padding:14px 0}.deckbrand{justify-content:flex-start}.deckbrand .seal{width:42px;height:48px}.deckheading h1{font-size:clamp(27px,3.2vw,48px);line-height:1}.deckheading .kicker,.signalstrip .kicker{color:#e4bf81}.decktools{gap:20px}.decktools>span,.watchcount{font:italic 15px var(--serif);color:#d7cfb1}.deckbutton{background:#213e40;color:#f4e8cb;border:1px solid #748b7d;font-size:13px;padding:7px 12px}.deckbutton:hover{background:#315355}.theater{border:1px solid #9d9476;background:#193538}.theater .visual{aspect-ratio:900/442;max-height:calc(100svh - 235px);min-height:280px}.theater .figtag{top:auto;bottom:15px;left:16px;font-size:10px}.pennant{position:absolute;top:15px;display:flex;align-items:center;gap:9px;padding:9px 13px 9px 9px;min-width:189px;background:#17383bf5;color:#f7eac9;border:1px solid #d3bb8d;box-shadow:0 2px 6px #132e303a}.pennant.friendly{left:16px}.pennant.hostile{right:16px;background:#533e35f5}.pennant .face{width:40px;height:44px;border-color:#9e9d7f}.pennant .subtle{color:#dfca9e;font-size:8px;letter-spacing:1.4px}.pennant h3{font-size:19px}.pennant small{font:10px var(--sans);color:#e6d9b7}.pennant .meter{background:#767961;height:3px;margin-top:3px}.pennant .meter i{background:#b1c4a0}.pennant.hostile .meter i{background:#e8ac72}.signalstrip{padding:13px 19px 14px;border-top:1px solid #c9b48c}.signalstrip h2{font-size:clamp(20px,2.1vw,32px);letter-spacing:-.025em}.watchcount{text-align:right;white-space:nowrap}.playback{background:#142d30;border-top:1px solid #53685c;padding:10px 18px}.deckprogress{flex:1}.deckprogress .meter{height:3px;background:#48635c}.deckprogress .meter i{background:#dbb77d}
 @media(max-width:720px){.deckbrand .seal{width:29px;height:35px}.deckheading{padding:10px 0}.decktools>span,.watchcount,.deckprogress{display:none}.deckheading .kicker{font-size:8px}.deckbutton{font-size:11px;padding:6px 8px}.pennant{top:6px;padding:4px 6px;min-width:90px}.pennant .face{display:none}.pennant h3{font-size:14px}.pennant.friendly{left:6px}.pennant.hostile{right:6px}.pennant .subtle{font-size:7px;letter-spacing:.5px}.theater .visual{aspect-ratio:900/600;min-height:0}.signalstrip,.playback{padding:9px}.theater .figtag{left:6px;bottom:6px;font-size:8px}.deckview main{padding-inline:6px}}

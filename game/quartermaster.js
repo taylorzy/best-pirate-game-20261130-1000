@@ -2,14 +2,21 @@
 const {attributes,best,campaign,channels,commandLimit,engineering,fittingLimits,gift,hireChance,hulls,jobs,loads,orderCost,pilots,readyForGate,recommendRaid,roles,setOrder,specialties,treasureTypes,waters}=globalThis.WickCompany;
 const {enemyFleet,expedition,prospects,winds,windAdvice}=globalThis.WickEngagement;
 const {endMonth}=globalThis.WickMonth;
+const watch=globalThis.WickFirstWatch;
 const sound=globalThis.WickSound;
 const {escapeText:esc,renameShip}=globalThis.WickCompany;
 const {battlePlate,animateEngagement,chartPlate,dockyardPlate,keepsake,portrait,vessel}=globalThis.WickWoodcuts;
 
 const $=q=>document.querySelector(q);
 const slot='wickwater.freeport.1';
-let s;
-try {const saved=JSON.parse(localStorage.getItem(slot));if(saved?.version===1 && saved.company?.people?.length) s=saved.company;} catch {}
+const practiceSlot='wickwater.first-watch.practice';
+function readCompany(storage,key) {
+  const saved=JSON.parse(storage.getItem(key));
+  if(saved?.version===1 && saved.company?.people?.length) return saved.company;
+}
+let practice=false,s;
+try {s=readCompany(sessionStorage,practiceSlot);practice=!!s;} catch {}
+if(!s) {try {s=readCompany(localStorage,slot);} catch {}}
 let firstRun=!s;
 function openingSeed() {
   const requested=new URLSearchParams(location.search).get('seed');
@@ -25,6 +32,7 @@ if(!s.blockade) {
 let page='Dockyard',who=s.captain,shipId=s.ships[0]?.id,issue=0,reportIndex=0;
 let edit=null,editId=0,replay=null,frame=0,segment=0,speed=1,paused=false,raf=0,toastTimer=0,previousTime=0,deckView=true;
 const tabs=['Dockyard','Officers','Fleet','Chart','Journal'];
+if(watch.active(s) && tabs.includes(s.firstWatch.station)) page=s.firstWatch.station;
 const icons={
   Dockyard:'M3 19h18M5 17V8l5-4 5 4v9M8 17v-5h4v5M15 10l4-3v10',
   Officers:'M9 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21v-3q0-5 7-5t7 5v3M15 5q5 0 5 4t-4 4m2 2q4 1 4 6',
@@ -50,7 +58,12 @@ const meter=(n,max)=>'<span class="meter"><i class="'+(n/max<.45?'lowbar':'')+'"
 const stat=(label,value,n,max)=>'<div class="stat"><em>'+label+'</em><strong>'+value+'</strong>'+(max?meter(n,max):'')+'</div>';
 const note=(t,warn=false)=>'<div class="note '+(warn?'warn':'')+'">'+t+'</div>';
 const boatName=id=>s.ships.find(b=>b.id===id)?.name || 'first berth';
-function save() {try {localStorage.setItem(slot,JSON.stringify({version:1,company:s}));} catch {toast('Browser storage unavailable. Keep this tab open.');}}
+function save() {
+  try {
+    (practice?sessionStorage:localStorage).setItem(practice?practiceSlot:slot,JSON.stringify({version:1,company:s}));
+    return true;
+  } catch {toast('Browser storage unavailable. Keep this tab open.');return false;}
+}
 function toast(txt) {clearTimeout(toastTimer);$('#toast').textContent=txt;toastTimer=setTimeout(()=>$('#toast').textContent='',2600);}
 function audioControls(cls) {
   const toggle=(act,label,enabled)=>btn(act,label+(enabled?' on':' off'),cls,'aria-pressed="'+enabled+'"');
@@ -64,6 +77,75 @@ function header() {
 }
 function head(k,title,intro,detail='') {
   return '<div class="pagehead"><div><div class="kicker">'+k+'</div><h1>'+title+'</h1><p>'+intro+'</p></div><div class="headnote">'+detail+'</div></div>';
+}
+function pilotCard(label,title,copy,controls) {
+  return '<aside class="pilotcard" aria-label="Pilot’s notes"><span class="tag">'+icon('lamp')+esc(label)+'</span><h3>'+esc(title)+'</h3><p>'+esc(copy)+'</p><div class="flow">'+controls+'</div></aside>';
+}
+function leaf(index,label,style='tiny') {
+  return btn('leaf',label,style,'data-index="'+index+'"');
+}
+function firstPassage() {
+  return s.firstWatch && s.month===2 && s.status==='playing';
+}
+function availableForDraft() {
+  return s.people.filter(p=>!p.hurt && !s.firstWatch.ashore?.includes(p.id) && s.orders[p.id]?.job==='defend');
+}
+function sailingLink() {
+  return btn('plot','Plan a raid · '+esc(waters[s.target].name)+' →','primary green');
+}
+function marginNotes() {
+  if(page==='Battle') return;
+  const title=$('.pagehead');
+  if(practice) title.insertAdjacentHTML('beforebegin','<div class="practicebar"><b>Practice voyage</b>'+btn('leavePractice','Return to my campaign','tiny')+'</div>');
+  const guided=watch.active(s);
+  if(!guided && !firstPassage()) return;
+  const openBook=btn('resumeLeaf','Open pilot’s note','tiny');
+  const quiet=btn('fold','Dismiss notes','quiet');
+  const entry=s.history[reportIndex];
+  if(page==='Journal' && entry && reportIndex===0 && (s.month===2 || s.month===3)) {
+    const sea=s.month===2;
+    const jobLines=entry.lines.slice(0,entry.shoreCount);
+    const deferred=jobLines.filter(l=>l.includes('deferred')).length;
+    const summary=sea ? 'Officers’ returns below list each job. '+(deferred?deferred+' deferred for lack of stores.':'No orders deferred for lack of stores.')+' Tallow Reach is patrolled by a lone tithe cutter.'
+      : (s.battles.length ? entry.lines.slice(entry.shoreCount,entry.fleetStart).filter(l=>/prize:|[Rr]epulsed|Brought home/.test(l)).concat(entry.lines.slice(entry.fleetStart,entry.fleetStart+1)).join(' ') : 'Your ships stayed in port. Review the watch below and choose work for the coming month.');
+    const controls=sea?sailingLink():leaf(6,'Inspect fleet →','primary green')+leaf(7,'Open strongbox','tiny');
+    title.insertAdjacentHTML('afterend',pilotCard(sea?'Sailing notice · Month 2':'After the action · Month 3',sea?'A cutter off Tallow Reach':'Settle the account',summary||'Read the recorded outcome below.',controls+(guided?quiet:'')));
+    return;
+  }
+  if(!guided && page!=='Chart') {
+    title.insertAdjacentHTML('afterend','<div class="passagebar"><span>One enemy sail off Tallow Reach</span>'+sailingLink()+'</div>');
+    return;
+  }
+  const index=s.firstWatch.bookmark,lesson=watch.notes(s)[index];
+  if(!guided || (page==='Chart' && firstPassage() && lesson.page!==page)) {
+    title.insertAdjacentHTML('afterend',pilotCard('Sailing notice','Make ready for '+waters[s.target].name,'Choose waters and stations below. Muster drafts shipboard orders for available hands. End month sails the watch you have written.',sailControls()+(guided?openBook:'')));
+    return;
+  }
+  if(page!==lesson.page) {
+    title.insertAdjacentHTML('afterend','<div class="passagebar"><span>First watch · '+esc(lesson.title)+'</span>'+openBook+(firstPassage()?sailingLink():'')+quiet+'</div>');
+    return;
+  }
+  const target=$(lesson.anchor);
+  target?.classList.add('pilotmark');
+  target?.setAttribute('aria-describedby','pilot-copy');
+  let controls='';
+  if(page==='Chart' && firstPassage()) controls+=sailControls();
+  if(page==='Dockyard' && firstPassage()) controls+=sailingLink();
+  if(index===2) controls+=btn('resolve','Resolve the watch →','primary green');
+  if(index===6 && s.ships.length) controls+=btn('shipJob','Order repairs…','button','data-job="repair" data-id="'+s.ships[0].id+'"');
+  if(index>0) controls+=leaf(index-1,'← Back');
+  if(index<s.month*3-1) controls+=leaf(index+1,'Next note →');
+  if(index===8) controls+=btn('fold','Take command','primary green');else controls+=quiet;
+  const markup=pilotCard('First watch  /  Month '+lesson.month+'  ·  '+(index%3+1)+'/3',lesson.title,lesson.text,controls);
+  if(page==='Dockyard') $('.columns .panelhead').insertAdjacentHTML('afterend',markup);
+  else if(page==='Chart') $('.columns').firstElementChild.insertAdjacentHTML('afterbegin',markup);
+  else title.insertAdjacentHTML('afterend',markup);
+  $('.pilotcard p').id='pilot-copy';
+}
+function sailControls() {
+  if(expedition(s).length) return btn('resolve','Sail the assigned watch →','primary green');
+  if(availableForDraft().length && s.ships.some(b=>b.hp && b.crew && b.ammo)) return btn('draftVoyage','Draft sailing orders →','primary green');
+  return btn('reviewStations','Review individual assignments ↓','button');
 }
 const cardHead=(tag,title,desc='')=>'<div class="panelhead"><span class="tag">'+tag+'</span><h2>'+title+'</h2>'+(desc?'<p>'+desc+'</p>':'')+'</div>';
 const figure=(art,tag,k,title,side)=>'<figure class="card"><div class="visual">'+art+'<span class="figtag">'+tag+'</span></div><figcaption class="figurefoot"><div><div class="subtle">'+k+'</div><h3>'+title+'</h3></div><div>'+side+'</div></figcaption></figure>';
@@ -127,7 +209,7 @@ function fleet() {
 }
 function chart() {
   const i=s.target,w=waters[i],r=s.rivals[i],foes=enemyFleet(s,i),assigned=expedition(s),crew=assigned.flatMap(u=>u.stations.map(x=>x.p));
-  const chief=crew.find(x=>x.id===s.lead)||best(crew,x=>x.leadership);
+  const chief=crew.find(x=>x.id===s.lead)||best(assigned.map(u=>u.skipper),x=>x.leadership);
   const preview=assigned.length?assigned.map(u=>u.ship.name+' · '+u.skipper.name).join(' / '):'Select a watch to put ships under sail.';
   return head('Pilot book  /  Expedition planning','The lantern chart','Choose a water, muster ships and officers, then end the month to sail.',winds[s.wind]+'<br>'+s.rivals.filter(r=>r.seized).length+' of 2 rival seals')+
     '<div class="columns"><div>'+figure(chartPlate(s,assigned),'Pilot chart  /  Wickwater approaches','Selected passage  ·  '+w.bearing,w.name,'<p>'+foes.length+' enemy sail<br>'+prospects(s,i)+'</p>')+
@@ -155,6 +237,8 @@ function journal() {
 const battleNames={sight:'First sight',retreat:'Breakaway',hit:'Broadside',miss:'Wide shot',dry:'Empty magazine',board:'Boarding action',sink:'Ship lost',surrender:'Colors struck',duel:'Duel at the rail',end:'Action concluded'};
 function battleView() {
   const b=replay,e=b.events[frame];
+  const caption=watch.caption(b,frame);
+  const commentary='<p class="signalcaption">'+esc(caption)+'</p>';
   const involved=id=>id===e.from || id===e.to;
   const player=b.initial.find(u=>u.id>0 && involved(u.id))||b.initial.find(u=>u.id>0);
   const enemy=b.initial.find(u=>u.id<0 && involved(u.id))||b.initial.find(u=>u.id<0);
@@ -166,13 +250,13 @@ function battleView() {
     };
     return '<div class="deckheading"><div class="deckbrand">'+seal+'<div><span class="kicker">Wickwater &nbsp; / &nbsp; Signal room</span><h1>'+(b.defense?'Battle for Wickwater':b.name)+'</h1></div></div><div class="decktools"><span>Month '+b.month+' &nbsp; · &nbsp; '+winds[b.wind]+'</span>'+audioControls('deckbutton')+btn('viewmode','Open log view','deckbutton')+'</div></div>'+
       '<section class="theater"><div class="visual battlevisual">'+battlePlate(b,e)+pennant(player,false)+pennant(enemy,true)+'<span class="figtag">Signal '+(frame+1)+' / '+b.events.length+' · '+battleNames[e.kind]+'</span></div>'+
-      '<div class="signalstrip"><div><span class="kicker">'+(e.critical?'Raking broadside':battleNames[e.kind])+'</span><h2>'+esc(e.text)+'</h2></div><div class="watchcount">'+b.initial.filter(x=>x.id>0).length+' company sail<br>'+b.initial.filter(x=>x.id<0).length+' enemy sail</div></div>'+
+      '<div class="signalstrip"><div><span class="kicker">'+(e.critical?'Raking broadside':battleNames[e.kind])+'</span><h2>'+esc(e.text)+'</h2>'+commentary+'</div><div class="watchcount">'+b.initial.filter(x=>x.id>0).length+' company sail<br>'+b.initial.filter(x=>x.id<0).length+' enemy sail</div></div>'+
       '<div class="playback"><div class="flow">'+btn('pause',paused?'Play':'Pause','deckbutton')+btn('speed',speed+'× speed','deckbutton')+btn('next','Next signal','deckbutton')+'</div><div class="deckprogress">'+meter(frame+1,b.events.length)+'</div>'+btn('skip',frame===b.events.length-1?'Read dispatch →':'Skip to result','primary')+'</div></section>';
   }
   const side=(u)=>{const live=e.units.find(x=>x.id===u.id);return '<div class="detail"><div class="pairline"><div class="inline">'+face({face:u.face??(u.id>0?0:8)})+'<div><span class="tag">'+(u.id>0?'Free company':'Enemy sail')+'</span><h3>'+esc(u.name)+'</h3></div></div><span class="smallcap">'+u.type+'</span></div><p>'+esc(u.officer)+' · '+(live.away?'left formation':live.hp?'engaged':'sunk')+'</p>'+meter(live.hp,u.max)+'<p>'+live.hp+' / '+u.max+' hull · '+live.ammo+' powder · '+live.crew+' hands</p></div>';};
   return head('Action at sea  /  Month '+b.month,b.defense?'Battle for Wickwater':b.name,'From the signal log of the '+esc(player?.name||'harbor watch')+'.',winds[b.wind]+'<br>Automatic engagement')+
     '<div class="columns"><section class="card"><div class="visual battlevisual">'+battlePlate(b,e)+'<span class="figtag">Signal '+(frame+1)+' / '+b.events.length+' · '+battleNames[e.kind]+'</span></div>'+
-    '<div class="figurefoot"><div><div class="subtle">'+battleNames[e.kind]+'</div><h3 style="font-size:20px">'+esc(e.text)+'</h3></div></div><div class="detail"><div class="pairline"><div class="flow">'+btn('pause',paused?'Play':'Pause','tiny')+btn('speed',speed+'× speed','tiny')+btn('next','Next signal','tiny')+'</div>'+btn('skip',frame===b.events.length-1?'Read dispatch →':'Skip to result','button')+'</div><div class="battlebar"><span class="smallcap">Action</span>'+meter(frame+1,b.events.length)+'</div></div></section>'+
+    '<div class="figurefoot"><div><div class="subtle">'+battleNames[e.kind]+'</div><h3 style="font-size:20px">'+esc(e.text)+'</h3>'+commentary+'</div></div><div class="detail"><div class="pairline"><div class="flow">'+btn('pause',paused?'Play':'Pause','tiny')+btn('speed',speed+'× speed','tiny')+btn('next','Next signal','tiny')+'</div>'+btn('skip',frame===b.events.length-1?'Read dispatch →':'Skip to result','button')+'</div><div class="battlebar"><span class="smallcap">Action</span>'+meter(frame+1,b.events.length)+'</div></div></section>'+
     '<section class="card">'+cardHead('Signal flags','Order of battle',b.initial.filter(u=>u.id>0).length+' company sail · '+b.initial.filter(u=>u.id<0).length+' enemy sail')+'<div class="panelbase">'+btn('viewmode','Open deck view','tiny')+'</div>'+
     (player?side(player):'')+(enemy?side(enemy):'')+'<div class="detail"><span class="tag">Recent signals</span><ul class="reportlist battlelog">'+b.events.slice(Math.max(0,frame-2),frame+1).reverse().map(e=>'<li>'+esc(e.text)+'</li>').join('')+'</ul></div></section></div>';
 }
@@ -190,6 +274,9 @@ function render() {
   header();
   const screens={Dockyard:dockyard,Officers:officers,Fleet:fleet,Chart:chart,Journal:journal,Battle:battleView};
   $('#station').innerHTML=(page==='Battle'?'':ending())+screens[page]();
+  marginNotes();
+  $('#practice-exit').hidden=!(practice && page==='Battle');
+  $('#signal-reader').textContent=page==='Battle'?replay.events[frame].text+' '+watch.caption(replay,frame):'';
   if(page==='Battle') animateEngagement($('.battlevisual svg'),segment/1800);
   if(page==='Officers') {
     const list=$('.roster'),selected=list.querySelector('.selected');
@@ -198,7 +285,9 @@ function render() {
 }
 function visit(next) {
   if(!tabs.includes(next)) return;
-  cancelAnimationFrame(raf);clearTimeout(toastTimer);$('#toast').textContent='';page=next;render();window.scrollTo(0,0);
+  cancelAnimationFrame(raf);clearTimeout(toastTimer);$('#toast').textContent='';page=next;
+  if(watch.active(s)) {s.firstWatch.station=page;save();}
+  render();window.scrollTo(0,0);
 }
 function dialog(k,title,body,closable=true) {
   const d=$('#desk');
@@ -206,21 +295,25 @@ function dialog(k,title,body,closable=true) {
   d.innerHTML='<div class="dialoghead"><div><div class="kicker">'+k+'</div><h2>'+esc(title)+'</h2></div>'+(closable?btn('close','×','close','aria-label="Close dialog"'):'')+'</div><div class="dialogbody">'+body+'</div>';
   if(!d.open) d.showModal();
 }
-function foundingSheet() {
-  dialog('Wickwater  /  Articles of command','Sign the company roll',
-    '<p>'+(firstRun?'A stolen cutter and two sworn hands await your orders.':'Signing these articles replaces your saved company.')+'</p>'+
-    '<form id="articles">'+nameField('captainName','Captain’s name','Kit Rook')+nameField('shipName','Name of the stolen cutter','Wick Finch')+
+function foundingSheet(training=false) {
+  const current=s.people.find(p=>p.id===s.captain);
+  dialog('Wickwater  /  Articles of command',training?'Sign practice articles':'Sign the company roll',
+    '<p>A stolen, damaged cutter. Two sworn hands. An abandoned dockyard to call home. Take the Gull and Cinder seals, then break the Crown blockade.</p>'+
+    (training?note('A separate three-month voyage in this tab. Return to your saved company at any time.'):firstRun?'':note('Signing these articles replaces your current company.',true))+
+    '<form id="articles" data-practice="'+training+'">'+nameField('captainName','Captain’s name',training?current.name:'Kit Rook')+nameField('shipName','Name of the stolen cutter',training?s.ships[0]?.name||'Wick Finch':'Wick Finch')+
+    (training?'':'<label class="guidechoice"><input type="checkbox" id="guided" checked> Guide my first three months</label>')+
     '<div class="endbar">'+(firstRun?'':'<button type="button" data-act="close" class="tiny">Keep current company</button>')+
-    '<button class="primary" type="submit">Found company →</button></div></form>',!firstRun);
+    '<button class="primary" type="submit">'+(training?'Launch practice voyage →':'Found company →')+'</button></div></form>',!firstRun);
 }
 function guide() {
   dialog('The pilot’s companion','Field guide',
+    (practice?btn('leavePractice','Return to my campaign','button'):btn('practice','Replay first watch · separate practice voyage…','button'))+
     '<h3>Your first tide</h3><p>'+esc(s.people.find(p=>p.id===s.captain).name)+' starts with recruiting orders, Ada patches '+esc(s.ships.find(b=>b.id===1)?.name||'the stolen cutter')+', and Bram scouts Tallow Reach. Keep these starting orders or revise them in the Dockyard. End month resolves the watch.</p>'+
     '<h3>Put a crew to sea</h3><p>Open the Chart, choose a target and muster a watch. Click an officer below the chart to choose a ship and station. A skipper can work their specialty anywhere aboard. Other specialists need the matching station.</p>'+
     '<h3>Win the free port</h3><p>Take the seals at Gull Narrows and Cinder Sound, then defeat the Crown at the Iron Gate. The Crown comes for your harbor in month 36 if you wait. Breaking that final siege also wins. Recruit officers, patch hulls and restore crew and powder. A tier II yard can launch a brig.</p>'+
     '<h3>Mind the home watch</h3><p>In a warned attack month, guard a ship with an officer. Ships at sea cannot defend. Defeats and unpaid wages erode your officers’ loyalty. Give keepsakes at the Mess. As captain, your own loyalty is never in question.</p>'+
     '<p class="muted">Progress saves in this browser after each decision. Use 1–5 to change stations, Tab and Enter for controls, and Escape to close a sheet.</p>'+
-    '<div class="endbar">'+btn('new','New company…','tiny')+btn('close','Back to the watch','button')+'</div>');
+    '<div class="endbar">'+(practice?'':btn('new','New company…','tiny'))+btn('close','Back to the watch','button')+'</div>');
 }
 function defaultOrder(job,old={}) {
   return {job,ship:s.ships.some(b=>b.id===old.ship)?old.ship:s.ships[0]?.id,role:old.role||'Skipper',attr:old.attr||'leadership',type:old.type||'Cutter',target:old.target??s.target,...(job==='build' && old.name?{name:old.name}:{})};
@@ -252,6 +345,7 @@ function editSheet() {
   };
   let body=edit.choose?field('editperson','Assign officer',s.people.filter(p=>!p.hurt).map(p=>[p.id,p.name+' · '+orderText(p)]),p.id):'<div class="inline">'+face(p)+'<span><strong>'+p.trait+'</strong><br><small>'+specialties[p.trait]+'</small></span></div>';
   body+=field('job','Monthly order',Object.entries(jobs).map(([key,v])=>[key,v[0]]),j);
+  if(watch.active(s)) body+='<div class="watchstats">'+attributes.filter(a=>a!=='loyalty').map(a=>'<span>'+cap(a)+' <b>'+p[a]+'</b></span>').join('')+'</div>';
   if(['repair','guns','armor','supply','raid','defend'].includes(j)) body+=field('ordership','Ship',s.ships.map(b=>[b.id,b.name+' · '+b.hp+'/'+b.max+' hull']),edit.ship);
   if(['raid','defend'].includes(j)) body+=field('role','Shipboard station',roles.map(r=>[r,r]),edit.role);
   if(j==='train') body+=field('attr','Attribute',attributes.filter(a=>a!=='loyalty' || p.id!==s.captain).map(a=>[a,cap(a)+' · '+p[a]]),edit.attr);
@@ -281,7 +375,9 @@ function shoreOrders() {
 }
 function processMonth() {
   clearTimeout(toastTimer);$('#toast').textContent='';
-  $('#desk').close();s.lastOrders=structuredClone(s.orders);endMonth(s);reportIndex=0;save();
+  $('#desk').close();s.lastOrders=structuredClone(s.orders);endMonth(s);watch.newMonth(s);reportIndex=0;
+  if(s.firstWatch?.enabled) s.firstWatch.station='Journal';
+  save();
   sound.cue(s.status==='victory'?'victory':'month');
   if(s.battles.length) startReplay(0);else visit('Journal');
 }
@@ -295,13 +391,20 @@ function tick(now) {
   if(page!=='Battle' || paused) return;
   if(!paused && frame<replay.events.length-1) {
     segment+=Math.min(180,previousTime?now-previousTime:0)*speed;
-    if(segment>=1800) {segment=0;frame++;$('#station').innerHTML=battleView();sound.cue(replay.events[frame].kind);}
+    if(segment>=1800) {segment=0;frame++;drawSignal();sound.cue(replay.events[frame].kind);}
   }
   animateEngagement($('.battlevisual svg'),Math.min(1,segment/1800));
   previousTime=now;if(frame<replay.events.length-1) raf=requestAnimationFrame(tick);
 }
+function drawSignal() {
+  const action=document.activeElement.closest('#station [data-act]')?.dataset.act;
+  $('#station').innerHTML=battleView();
+  if(action) $('#station [data-act="'+action+'"]')?.focus({preventScroll:true});
+  $('#signal-reader').textContent=replay.events[frame].text+' '+watch.caption(replay,frame);
+  animateEngagement($('.battlevisual svg'),segment/1800);
+}
 function advance() {
-  if(frame<replay.events.length-1) {frame++;segment=paused?1500:0;render();sound.cue(replay.events[frame].kind);}
+  if(frame<replay.events.length-1) {frame++;segment=paused?1500:0;drawSignal();sound.cue(replay.events[frame].kind);}
   else if(issue+1<s.battles.length) startReplay(issue+1);else visit('Journal');
 }
 document.addEventListener('click',event=>{
@@ -312,6 +415,34 @@ document.addEventListener('click',event=>{
   const act=el.dataset.act,id=Number(el.dataset.id),i=Number(el.dataset.index);
   if(act==='close') return $('#desk').close();
   if(act==='guide') return guide();
+  if(act==='practice') return foundingSheet(true);
+  if(act==='leavePractice' && practice) {
+    sessionStorage.removeItem(practiceSlot);
+    location.reload();return;
+  }
+  if(act==='fold') {
+    s.firstWatch.enabled=false;save();render();return;
+  }
+  if(act==='leaf' || act==='resumeLeaf' || act==='plot') {
+    const index=act==='plot'?3:act==='resumeLeaf'?s.firstWatch.bookmark:i;
+    const lesson=watch.turnPage(s,index);
+    if(index===7) who=best(s.people.filter(p=>p.id!==s.captain),p=>-p.loyalty)?.id||s.captain;
+    visit(lesson?.page||'Chart');
+    const card=$('.pilotcard');
+    if(card) {card.tabIndex=-1;card.focus();}
+    return;
+  }
+  if(act==='draftVoyage' && firstPassage()) {
+    const draft={...s,people:availableForDraft(),orders:structuredClone(s.orders)};
+    recommendRaid(draft);
+    for(const p of draft.people) if(draft.orders[p.id]?.job==='raid') setOrder(s,p.id,draft.orders[p.id]);
+    s.lead=draft.lead;
+    watch.turnPage(s,5);save();render();
+    const control=$('.pilotcard button');
+    control?.focus();
+    return;
+  }
+  if(act==='reviewStations') {$('#station [data-act="raidOrder"]')?.focus();return;}
   if(act==='sound' || act==='music') {
     sound.toggle(act).then(()=>{
       const enabled=act==='music'?sound.music:sound.enabled;
@@ -333,7 +464,11 @@ document.addEventListener('click',event=>{
   if(act==='edit') return startEdit(id);
   if(act==='raidOrder') return startEdit(id,{job:'raid'});
   if(act==='shipJob') {const p=best(s.people.filter(p=>!p.hurt),engineering);if(p)return startEdit(p.id,{job:el.dataset.job,ship:id||s.ships[0]?.id},true);return toast('All officers are in the infirmary.');}
-  if(act==='write') {setOrder(s,editId,defaultOrder(edit.job,edit));$('#desk').close();save();render();sound.cue('write');return toast('Order entered in the monthly watch.');}
+  if(act==='write') {
+    setOrder(s,editId,defaultOrder(edit.job,edit));
+    if(firstPassage()) s.firstWatch.ashore=[...new Set([...(s.firstWatch.ashore||[]),editId])];
+    $('#desk').close();save();render();sound.cue('write');return toast('Order entered in the monthly watch.');
+  }
   if(act==='gift') {const t=gift(s,i,id);save();render();return toast(t||'Gift unavailable.');}
   if(act==='report') {reportIndex=i;return render();}
   if(act==='replay') return startReplay(i);
@@ -360,7 +495,15 @@ $('#desk').addEventListener('cancel',e=>{if(firstRun) e.preventDefault();});
 $('#desk').addEventListener('submit',e=>{
   e.preventDefault();
   if(e.target.id==='articles') {
-    s=campaign(firstRun?s.seed:crypto.getRandomValues(new Uint32Array(1))[0],$('#captainName').value,$('#shipName').value);
+    const training=e.target.dataset.practice==='true';
+    const company=campaign(firstRun?s.seed:crypto.getRandomValues(new Uint32Array(1))[0],$('#captainName').value,$('#shipName').value);
+    watch.begin(company,training || $('#guided').checked);
+    if(training) {
+      try {sessionStorage.setItem(practiceSlot,JSON.stringify({version:1,company}));}
+      catch {return toast('This tab cannot save a separate practice voyage.');}
+      practice=true;
+    }
+    s=company;
     firstRun=false;who=s.captain;shipId=s.ships[0].id;reportIndex=0;replay=null;
     $('#desk').close();save();visit('Dockyard');
   } else if(e.target.id==='register') {
@@ -391,5 +534,5 @@ document.addEventListener('keydown',e=>{
   if(/^[1-5]$/.test(e.key)) {e.preventDefault();visit(tabs[Number(e.key)-1]);}
 });
 render();
-if(firstRun) foundingSheet();else save();
+if(firstRun) foundingSheet();else if(!practice && !s.firstWatch) save();
 }

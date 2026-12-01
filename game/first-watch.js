@@ -24,7 +24,7 @@ function notes(s) {
     {month:2, page:'Chart', title:'Choose who takes the deck', anchor:'[data-act="muster"]',
       text:'Muster a watch drafts sailing orders. Change any officer’s ship or station below the chart. Put a Gunner at Guns for accuracy, a Helmsman at Helm to dodge, or a fighter with high combat at Marines.'},
     {month:2, page:'Chart', title:'Give the sailing signal', anchor:'[data-act="resolve"]',
-      text:(fleet.length ? fleet.map(u=>u.skipper.name+' skippers '+u.ship.name).join(' · ')+'. ' : 'Assign at least one officer to a ship to sail. ')+'Leadership sets fleet command capacity. End month sends the listed ships to '+waters[s.target].name+' and resolves shore jobs too.'},
+      text:(fleet.length ? fleet.map(u=>u.ship.name+' — '+u.stations.map(({p,role})=>p.name+' at '+role).join(', ')).join(' / ')+'. ' : 'Assign at least one officer to a ship to sail. ')+'Leadership sets command capacity. Guns suits a Gunner. Combat helps at Marines. Adjust stations below or sail for '+waters[s.target].name+'.'},
     {month:3, page:'Fleet', title:'Read the shipwright’s return', anchor:boat?'[data-job="repair"]':'[data-job="build"]',
       text:boat ? boat.name+' returns to the roll with '+boat.hp+'/'+boat.max+' hull, '+boat.crew+'/'+boat.capacity+' hands and '+boat.ammo+' powder. Repair damage, rearm, or invest coin and timber in stronger guns.' : 'The slip is empty. Lay a keel to rebuild, or assign ferry and salvage work to earn the price of a cutter.'},
     {month:3, page:'Officers', title:'Decide who earns a keepsake', anchor:'[data-act="gift"]:enabled',
