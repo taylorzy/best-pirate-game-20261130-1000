@@ -14,11 +14,11 @@ function notes(s) {
   const officerButton = p => p ? '[data-act="edit"][data-id="'+p.id+'"]' : '[data-act="shore"]';
   return [
     {month:1, page:'Dockyard', title:'Put one hand to each job', anchor:officerButton(carpenter),
-      text:carpenter && boat ? carpenter.name+' has '+engineering(carpenter)+' effective engineering. Caulk & repair turns timber into hull. '+boat.name+' has '+boat.hp+' of '+boat.max+' hull.' : 'Choose a monthly job for each fit officer. Engineering makes a repair go further.'},
+      text:carpenter && boat ? 'Each officer gets one job this month. '+boat.name+' has '+boat.hp+'/'+boat.max+' hull (ship health). '+carpenter.name+'’s engineering of '+engineering(carpenter)+' makes each repair restore more hull.' : 'Each officer gets one job this month. Choose a strong engineer to restore more ship health with each repair.'},
     {month:1, page:'Dockyard', title:'Bring more hands aboard', anchor:officerButton(recruiter),
-      text:(recruiter ? recruiter.name+' has '+recruiter.charisma+' charisma. ' : '')+'Hire an officer for a chance at another monthly action. Muster & rearm fills a ship’s bunks and powder magazine instead.'},
+      text:(recruiter ? recruiter.name+' has '+recruiter.charisma+' charisma. ' : '')+'Higher charisma helps you hire an officer, giving you another job each month. Short of sailors or ammunition? Choose Muster & rearm to refill both.'},
     {month:1, page:'Dockyard', title:'Read the watch before the tide turns', anchor:'[data-act="shore"]',
-      text:'Suggest shore work drafts a whole watch. Select any officer to change the draft, or keep the orders already on the roll. End month spends the listed stores and records each return.'},
+      text:'Suggest shore work assigns jobs for you. Click any officer to change a job. End month spends the listed coin and timber, then opens a report showing who succeeded and what changed.'},
     {month:2, page:'Chart', title:'Pick your water', anchor:'#water',
       text:'Tallow Reach has one weathered cutter. A repaired hull can take more hits. Crew strength helps boarding and gun damage. Each broadside costs powder. Choose any passage on the chart.'},
     {month:2, page:'Chart', title:'Choose who takes the deck', anchor:'[data-act="muster"]',
