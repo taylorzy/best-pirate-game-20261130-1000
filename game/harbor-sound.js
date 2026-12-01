@@ -1,10 +1,9 @@
 // A short struck-bell motif and deck noises, synthesized on the listener's device.
 globalThis.WickSound=(()=>{
-  let audio,bus,noise,play,on=false,music=false,mood='port';
+  let audio,bus,noise,play,on=false,music=false,mood='port',effectsRevision=0;
   function start() {
     if(audio) return;
     audio=new AudioContext();
-    bus=audio.createGain();bus.gain.value=.42;bus.connect(audio.destination);
     play=globalThis.WickMusic.player(audio);
     noise=audio.createBuffer(1,audio.sampleRate,audio.sampleRate);
     const samples=noise.getChannelData(0);let rand=7907;
@@ -45,11 +44,24 @@ globalThis.WickSound=(()=>{
   async function toggle(channel) {
     start();
     if(channel==='music') music=!music;
-    else on=!on;
-    bus.gain.value=on?.42:0;
+    else {
+      on=!on;
+      effectsRevision++;
+      if(on) {
+        bus=audio.createGain();
+        bus.gain.value=.42;
+        bus.connect(audio.destination);
+      } else {
+        // Old envelopes finish silently even if effects are enabled again immediately.
+        bus.disconnect();
+        bus=null;
+      }
+    }
+    const revision=effectsRevision;
+    const ready=music || on?audio.resume():audio.suspend();
     play(music?mood:null);
-    if(music || on) await audio.resume();
-    if(channel!=='music' && on) bell(440);
+    await ready;
+    if(channel!=='music' && on && revision===effectsRevision) bell(440);
   }
   function setMood(next) {
     mood=next;

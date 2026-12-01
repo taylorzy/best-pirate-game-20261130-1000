@@ -72,7 +72,7 @@ function orderText(p) {
   const o=s.orders[p.id]||{job:'defend'};
   if(p.hurt) return 'Infirmary · returns next month';
   if(o.job==='raid') return (o.role||'Skipper')+' · '+boatName(o.ship);
-  if(o.job==='train') return 'Train '+(o.attr||'leadership');
+  if(o.job==='train') return p.id===s.captain && o.attr==='loyalty'?'No training needed':('Train '+(o.attr||'leadership'));
   if(o.job==='build') return 'Build '+(o.type||'Cutter')+(o.name?' · '+o.name:'');
   if(o.job==='recon') return 'Scout '+waters[o.target??s.target].name;
   return jobs[o.job]?.[0] || 'Stand guard';
@@ -83,7 +83,7 @@ function roster(action,selected=0) {
 function costs() {
   const total=[0,0];
   for(const p of s.people.filter(p=>!p.hurt)) {
-    const c=orderCost(s,s.orders[p.id]||{job:'defend'});total[0]+=c[0];total[1]+=c[1];
+    const c=orderCost(s,s.orders[p.id]||{job:'defend'},p);total[0]+=c[0];total[1]+=c[1];
   }
   total[0]+=expedition(s).length*2;return total;
 }
@@ -312,7 +312,16 @@ document.addEventListener('click',event=>{
   const act=el.dataset.act,id=Number(el.dataset.id),i=Number(el.dataset.index);
   if(act==='close') return $('#desk').close();
   if(act==='guide') return guide();
-  if(act==='sound' || act==='music') {sound.toggle(act).then(render).catch(()=>toast('Sound output is unavailable in this browser.'));return;}
+  if(act==='sound' || act==='music') {
+    sound.toggle(act).then(()=>{
+      const enabled=act==='music'?sound.music:sound.enabled;
+      for(const button of document.querySelectorAll('[data-act="'+act+'"]')) {
+        button.textContent=(act==='music'?'Music':'SFX')+(enabled?' on':' off');
+        button.setAttribute('aria-pressed',String(enabled));
+      }
+    }).catch(()=>toast('Sound output is unavailable in this browser.'));
+    return;
+  }
   if(act==='new') return foundingSheet();
   if(act==='rename') {
     const b=s.ships.find(b=>b.id===id);

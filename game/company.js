@@ -36,7 +36,7 @@ const loads={
   prize:'Prize rig · extra cargo room, slower helm and powder handling',
 };
 const shipNames = ['Wick Finch','Low Sunday','Copper Eel','Nightjar','Ragged Star','Second Bell','Undertow','Rookery'];
-const cleanName = (name,fallback) => typeof name==='string' && name.trim() ? name.trim() : fallback;
+const cleanName = (name,fallback) => typeof name==='string' && name.trim() ? name : fallback;
 const escapeText = value => String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
 function renameShip(s,id,name) {
   const b=s.ships.find(b=>b.id===id);
@@ -114,7 +114,8 @@ function gift(s,i,pid) {
   if(p.id!==s.captain) p.loyalty=clamp(p.loyalty+(attr==='loyalty'?5:10),0,99);
   return name+' entrusted to '+p.name+'.';
 }
-function orderCost(s,o) {
+function orderCost(s,o,p) {
+  if(p?.id===s.captain && o.job==='train' && o.attr==='loyalty') return [0,0];
   if(o.job==='build') return hulls[o.type||'Cutter'].cost;
   return (jobs[o.job]||jobs.defend).slice(1);
 }

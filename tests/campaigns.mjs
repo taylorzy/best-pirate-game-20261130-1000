@@ -76,7 +76,8 @@ function run(seed,policy) {
     assert(s.ships.every(b=>b.hp>0 && b.hp<=b.max && b.ammo>=0 && b.crew>=0));
     assert(s.people.every(p=>attributes.every(a=>a==='loyalty' && p.id===s.captain?p[a]===null:p[a]>=1 && p[a]<=99)));
   }
-  return {status:s.status,months:s.month-1,sunk,refused,routs,peak};
+  assert(['victory','defeat'].includes(s.status) && s.month<=37);
+  return {seed,status:s.status,months:s.month-1,sunk,refused,routs,peak};
 }
 function isolatedChecks() {
   const a=campaign(31),b=campaign(31);
@@ -106,7 +107,8 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
     const wins=rows.filter(row=>row.status==='victory');
     const mean=(key,set=rows)=>+(set.reduce((n,row)=>n+row[key],0)/(set.length||1)).toFixed(2);
     report.policies[policy]={wins:wins.length,losses:rows.filter(r=>r.status==='defeat').length,unfinished:rows.filter(r=>r.status==='playing').length,
-      meanWinningMonths:mean('months',wins),meanShipsLost:mean('sunk'),meanRefusals:mean('refused'),meanRetreats:mean('routs'),meanPeakFleet:mean('peak')};
+      meanWinningMonths:mean('months',wins),meanShipsLost:mean('sunk'),meanRefusals:mean('refused'),meanRetreats:mean('routs'),meanPeakFleet:mean('peak'),
+      runs:rows.map(({seed,status,months})=>({seed,status,months}))};
   }
   console.log(JSON.stringify(report,null,2));
 }
