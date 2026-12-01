@@ -5,7 +5,7 @@ const {endMonth}=globalThis.WickMonth;
 const watch=globalThis.WickFirstWatch;
 const sound=globalThis.WickSound;
 const {escapeText:esc,renameShip}=globalThis.WickCompany;
-const {battlePlate,animateEngagement,chartPlate,dockyardPlate,keepsake,portrait,vessel}=globalThis.WickWoodcuts;
+const {battlePlate,animateEngagement,chartPlate,deckSection,dockyardPlate,keepsake,portrait,vessel}=globalThis.WickWoodcuts;
 
 const $=q=>document.querySelector(q);
 const slot='wickwater.freeport.1';
@@ -180,12 +180,13 @@ function costs() {
 const brief=(page,ico,title,body)=>'<button class="brief" data-page="'+page+'"><span class="rowicon">'+icon(ico)+'</span><span><b>'+title+'</b><small>'+body+'</small></span></button>';
 function dockyard() {
   const c=costs(),diff=s.alarm-s.month;
+  const slips='<ol class="slipway">'+Object.entries(hulls).map(([name,h])=>'<li class="'+(s.yard>=h.level?'built':'')+'"><small>Tier '+h.level+' · '+(s.yard>=h.level?'open':'locked')+'</small><b>'+name+' slip</b></li>').join('')+'</ol>';
   const dispatch='<div class="sectionline"><h2>Harbor dispatches</h2><span class="smallcap">Crown blockade · Month 36</span></div><div class="briefs">'+
     brief('Chart','flag','Break the blockade',[s.rivals[1],s.rivals[2]].filter(r=>r.seized).length+' / 2 rival seals · then face the Crown')+
     brief('Chart','wind',winds[s.wind],windAdvice[s.wind])+
     brief('Fleet','chain',diff===0?'Raiders at the chain':'Raiders in '+Math.max(0,diff)+' month'+(diff===1?'':'s'),waters[s.attacker].faction+' · guard a ship in month '+s.alarm)+'</div>';
   return head('The Lantern Sea  /  Home waters','Lantern Dockyard',s.month===1?'A stolen cutter. Three names on the roll. Give each officer one order before the tide turns.':'One order per officer. Review your watch, then turn the month.', 'Wickwater Sound<br>27° 14′ N · 66° 08′ W')+
-    '<div class="columns"><div>'+figure(dockyardPlate(s),'Home port  /  Western anchorage','Dockyard tier '+['','I','II','III'][s.yard]+'  ·  '+s.ships.length+' ship'+(s.ships.length===1?'':'s')+' berthed',['','The abandoned slip','The working harbor','The free port'][s.yard],'<p>Harbor integrity<br><b>'+Math.max(0,s.fort)+' / 5</b></p>')+dispatch+'</div>'+
+    '<div class="columns"><div>'+figure(dockyardPlate(s),'Home port  /  Western anchorage','Dockyard tier '+['','I','II','III'][s.yard]+'  ·  '+s.ships.length+' / '+(s.yard+2)+' berths occupied',['','The abandoned slip','The working harbor','The free port'][s.yard],'<p>Harbor integrity<br><b>'+Math.max(0,s.fort)+' / 5</b></p>')+slips+dispatch+'</div>'+
     '<section class="card">'+cardHead('Officer assignments','The monthly watch','Select an officer to change their order.')+roster('edit')+
     '<div class="panelbase"><div class="pairline"><b>Orders budget</b><span>'+c[0]+' coin · '+c[1]+' timber</span></div>'+
     (c[0]>s.coin || c[1]>s.wood?'<b class="low">Some orders exceed the stores.</b>':'')+
@@ -209,24 +210,36 @@ function officers() {
 function fleet() {
   const b=s.ships.find(x=>x.id===shipId)||s.ships[0];
   const shipArt=b=>'<svg viewBox="-114 -139 251 187" role="img" aria-label="'+esc(b.name)+' · '+b.type+'">'+vessel(b.type,false,true)+'</svg>';
-  const detail=b?'<div class="shipgallery">'+shipArt(b)+'</div><div class="figurefoot"><div><div class="subtle">'+b.type+' · registered at Wickwater</div><h3>'+esc(b.name)+'</h3></div>'+btn('rename','Rename ship','tiny','data-id="'+b.id+'"')+'<p>'+b.crew+' / '+b.capacity+' hands</p></div><div class="detail"><div class="grid3">'+
+  const sailing=expedition(s).find(u=>u.ship===b),guard=expedition(s,'defend').find(u=>u.ship===b);
+  const stations=(sailing||guard)?.stations||[];
+  const roll=stations.map(({p,role})=>btn('edit','<small>'+role+'</small><b>'+esc(p.name)+'</b>','stationorder','data-id="'+p.id+'"')).join('');
+  const cargo=treasureTypes.map(([name],index)=>{
+    const count=s.cargo.filter(item=>item===index).length;
+    return count?'<span class="cargoitem"><span class="trinket">'+keepsake(index)+'</span>'+esc(name)+(count>1?' × '+count:'')+'</span>':'';
+  }).join('');
+  const strongbox='<div class="detail"><span class="tag">Company stores · ashore</span><h3>'+s.coin+' coin · '+s.wood+' timber</h3><div class="cargolist">'+(cargo||'<small>Strongbox empty</small>')+'</div></div>';
+  const detail=b?'<div class="figurefoot"><div><div class="subtle">'+b.type+' · longitudinal section</div><h3>'+esc(b.name)+'</h3></div>'+btn('rename','Rename ship','tiny','data-id="'+b.id+'"')+'</div><div class="cutaway">'+deckSection(b,stations)+'</div>'+
+    '<div class="detail"><span class="tag">'+(sailing?'Expedition stations':guard?'Harbor defense stations':'Shipboard stations')+'</span><div class="stationroll">'+(roll||'<p>No officers assigned to this ship.</p>')+'</div></div><div class="detail"><span class="tag">Ship’s fittings &amp; stores</span><div class="grid3">'+
     stat('Current hull',b.hp+' / '+b.max,b.hp,b.max)+stat('Gun fittings',b.guns+' / '+fittingLimits(s,b).guns)+stat('Armor fittings',b.armor+' / '+fittingLimits(s,b).armor)+stat('Powder',b.ammo+' / 14',b.ammo,14)+stat('Crew',b.crew+' / '+b.capacity,b.crew,b.capacity)+stat('Handling',b.handling)+'</div><div class="flow">'+['repair','guns','armor','supply'].map(j=>btn('shipJob',jobs[j][0],'tiny','data-job="'+j+'" data-id="'+b.id+'"')).join('')+'</div></div>':'<div class="detail"><h2>The slip is empty</h2><p>Commission a cutter for 30 coin and 19 timber. Ferry work and salvage refill the stores.</p></div>';
-  return head('Ship register  /  Marine works','The fleet register','Inspect the hull that will take the hit, the guns that will answer, and the hands to serve them.')+'<div class="columns"><section class="card">'+detail+'</section><section class="card">'+cardHead('Harbor master','Occupied berths',s.ships.length+' of '+(s.yard+2)+' berths · tier '+s.yard+' yard')+
+  return head('Ship register  /  Marine works','The fleet register','Select a berth to inspect the deck and issue shipwright’s orders.')+'<div class="columns"><section class="card">'+detail+'</section><section class="card">'+cardHead('Harbor master','Occupied berths',s.ships.length+' of '+(s.yard+2)+' berths · tier '+s.yard+' yard')+
     s.ships.map(b=>'<button class="itemrow '+(shipId===b.id?'selected':'')+'" data-act="boat" data-id="'+b.id+'"><span class="inline"><span class="rowthumb">'+shipArt(b)+'</span><span><strong>'+esc(b.name)+'</strong><small>'+b.type+' · '+b.hp+'/'+b.max+' hull</small></span></span><span class="arrow">›</span></button>').join('')+
-    '<div class="detail"><h3>Shipwright’s orders</h3><p>A launch takes one officer’s month. Better engineering delivers a sounder hull.</p><div class="flow">'+btn('shipJob','Commission ship','button','data-job="build"')+btn('shipJob','Expand yard','tiny','data-job="yard"')+'</div></div></section></div>';
+    strongbox+'<div class="detail"><h3>Shipwright’s orders</h3><p>A launch takes one officer’s month. Better engineering delivers a sounder hull.</p><div class="flow">'+btn('shipJob','Commission ship','button','data-job="build"')+btn('shipJob','Expand yard','tiny','data-job="yard"')+'</div></div></section></div>';
 }
 function chart() {
   const i=s.target,w=waters[i],r=s.rivals[i],foes=enemyFleet(s,i),assigned=expedition(s),crew=assigned.flatMap(u=>u.stations.map(x=>x.p));
   const chief=crew.find(x=>x.id===s.lead)||best(assigned.map(u=>u.skipper),x=>x.leadership);
   const preview=assigned.length?assigned.map(u=>u.ship.name+' · '+u.skipper.name).join(' / '):'Select a watch to put ships under sail.';
+  const passages='<nav class="passages" aria-label="Destinations">'+waters.map((port,j)=>
+    '<button data-water="'+j+'" aria-pressed="'+(j===i)+'"><small>'+port.bearing+' · '+(s.rivals[j].seized?'Seal taken':port.faction)+'</small><b>'+port.name+'</b></button>').join('')+'</nav>';
   return head('Pilot book  /  Expedition planning','The lantern chart','Choose a water, muster ships and officers, then end the month to sail.',winds[s.wind]+'<br>'+s.rivals.filter(r=>r.seized).length+' of 2 rival seals')+
-    '<div class="columns"><div>'+figure(chartPlate(s,assigned),'Pilot chart  /  Wickwater approaches','Selected passage  ·  '+w.bearing,w.name,'<p>'+foes.length+' enemy sail<br>'+prospects(s,i)+'</p>')+
+    passages+'<div class="columns"><div>'+figure(chartPlate(s,assigned),'Pilot chart  /  Wickwater approaches','Selected passage  ·  '+w.bearing,w.name,'<p>'+foes.length+' enemy sail<br>'+prospects(s,i)+'</p>')+
     '<div class="detail card"><div class="pairline"><div><span class="tag">Expedition orders</span><h3>'+assigned.length+' ship'+(assigned.length===1?'':'s')+' on the sailing list</h3></div>'+btn('muster','Muster a watch','button')+'</div><p>'+esc(preview)+'</p>'+
     (crew.length?field('commander','Fleet commander · capacity '+commandLimit(chief)+' · flagship '+assigned.find(u=>u.stations.some(x=>x.p===chief)).ship.name,crew.map(p=>[p.id,p.name]),chief.id):'')+
     (chief && assigned.length>commandLimit(chief)?note('Over command capacity. Ships may refuse the signal or abandon formation.',true):'')+
     '<div class="flow">'+s.people.filter(p=>!p.hurt).map(p=>btn('raidOrder',esc(p.name)+' · '+(s.orders[p.id]?.job==='raid'?s.orders[p.id].role:'ashore'),'tiny','data-id="'+p.id+'"')).join('')+'</div>'+field('load','Expedition trim',Object.entries(loads),s.load||'passage')+'</div></div>'+
-    '<section class="card">'+cardHead('Intelligence office','Sailing orders')+'<div class="detail">'+field('water','Target waters',waters.map((w,j)=>[j,w.name+(s.rivals[j].seized?' · seal taken':'')]),i)+
-    '<div class="inline">'+face({face:w.face})+'<div><h3>'+w.chief+'</h3><p>'+w.faction+' · '+w.trait+'</p></div></div></div><div class="detail"><span class="tag">Enemy disposition · intel '+r.intel+'/5</span>'+
+    '<section class="card">'+cardHead('Voyage orders · Month '+s.month,w.name)+'<div class="sailingticket"><div><strong>'+assigned.length+' sail ordered out</strong><small>'+esc((s.load||'passage')+' rig')+' · '+(assigned.length*2)+' coin in provisions</small></div>'+
+    (assigned.length?btn('resolve','End month &amp; sail →','primary green'):btn('muster','Muster a watch →','primary green'))+'</div><div class="detail">'+field('water','Target waters',waters.map((w,j)=>[j,w.name+(s.rivals[j].seized?' · seal taken':'')]),i)+
+    '<div class="rivalhead">'+face({face:w.face})+'<div><small>'+w.faction+'</small><h3>'+w.chief+'</h3><p>'+w.trait+' · '+w.ship+'</p></div></div></div><div class="detail"><span class="tag">Enemy disposition · intel '+r.intel+'/5</span>'+
     foes.map(u=>'<div class="inventory"><span><b>'+u.ship.name+'</b><small>'+u.ship.type+' · '+(r.intel?u.ship.hp+' hull / '+u.ship.guns+' gun power':'roughly '+Math.round(u.ship.hp/10)*10+' hull')+'</small></span></div>').join('')+
     '<p>Prize estimate <b>'+Math.round(w.coin*Math.max(.32,1-r.losses*.14)*(s.load==='prize'?1.3:s.load==='chase'?.8:1))+' coin</b> and timber. '+(i===0?'Repeated raids thin the cargo.':i===3?'Victory breaks the blockade.':'The convoy carries pilot '+pilots[i]+'.')+'</p><p class="channelnote">'+channels[i]+'</p>'+
     note(i===3 && !readyForGate(s)?'The Iron Gate opens after you take the Gull and Cinder seals.':prospects(s,i)+' · '+windAdvice[s.wind],i===3 && !readyForGate(s))+'</div></section></div>';
@@ -248,20 +261,41 @@ function battleView() {
   const caption=watch.caption(b,frame);
   const commentary='<p class="signalcaption">'+esc(caption)+'</p>';
   const involved=id=>id===e.from || id===e.to;
-  const player=b.initial.find(u=>u.id>0 && involved(u.id))||b.initial.find(u=>u.id>0);
-  const enemy=b.initial.find(u=>u.id<0 && involved(u.id))||b.initial.find(u=>u.id<0);
+  const underway=u=>u.hp>0 && u.crew>0 && !u.away;
+  function subject(friendly) {
+    const side=b.initial.filter(u=>(u.id>0)===friendly);
+    return side.find(u=>involved(u.id))||side.find(u=>e.units.some(v=>v.id===u.id && underway(v)))||side[0];
+  }
+  const player=subject(true),enemy=subject(false);
+  function register(u) {
+    const v=e.units.find(x=>x.id===u.id);
+    let status='In formation';
+    if(!v.hp) status='Sunk';
+    else if(v.away) status=b.events.slice(0,frame+1).some(signal=>signal.kind==='surrender' && signal.to===u.id)?'Colors struck':'Withdrawn';
+    else if(e.kind==='end') status='Afloat';
+    else if(e.kind==='dry' && e.from===u.id) status='Powder spent';
+    else if(e.kind==='hit' && e.to===u.id) status='Under fire';
+    else if(['hit','miss'].includes(e.kind) && e.from===u.id) status='Firing';
+    else if(['duel','board'].includes(e.kind) && involved(u.id)) status='Boarding';
+    const numbers=v.crew+' hands · '+u.guns+' gun power · '+v.ammo+' powder';
+    return {v,status,numbers};
+  }
   if(deckView) {
     const pennant=(u,hostile)=>{
       if(!u) return '';
-      const v=e.units.find(x=>x.id===u.id);
-      return '<div class="pennant '+(hostile?'hostile':'friendly')+'">'+face({face:u.face??0})+'<div><span class="subtle">'+esc(u.officer)+' · '+u.type+'</span><h3>'+esc(u.name)+'</h3>'+meter(v.hp,u.max)+'<small>'+v.hp+' / '+u.max+' hull · '+v.ammo+' powder</small></div></div>';
+      const {v,status,numbers}=register(u);
+      return '<div class="pennant '+(hostile?'hostile':'friendly')+'">'+face({face:u.face??0})+'<div><span class="subtle">'+(hostile?'Enemy':'Company')+' '+u.type+' · '+status+'</span><h3>'+esc(u.name)+'</h3><small>Command · '+esc(u.officer)+'</small>'+meter(v.hp,u.max)+'<small>'+v.hp+'/'+u.max+' hull · '+numbers+'</small></div></div>';
     };
     return '<div class="deckheading"><div class="deckbrand">'+seal+'<div><span class="kicker">Wickwater &nbsp; / &nbsp; Signal room</span><h1>'+(b.defense?'Battle for Wickwater':b.name)+'</h1></div></div><div class="decktools"><span>Month '+b.month+' &nbsp; · &nbsp; '+winds[b.wind]+'</span>'+audioControls('deckbutton')+btn('viewmode','Open log view','deckbutton')+'</div></div>'+
-      '<section class="theater"><div class="visual battlevisual">'+battlePlate(b,e)+pennant(player,false)+pennant(enemy,true)+'<span class="figtag">Signal '+(frame+1)+' / '+b.events.length+' · '+battleNames[e.kind]+'</span></div>'+
-      '<div class="signalstrip"><div><span class="kicker">'+(e.critical?'Raking broadside':battleNames[e.kind])+'</span><h2>'+esc(e.text)+'</h2>'+commentary+'</div><div class="watchcount">'+b.initial.filter(x=>x.id>0).length+' company sail<br>'+b.initial.filter(x=>x.id<0).length+' enemy sail</div></div>'+
+      '<section class="theater"><div class="combatants">'+pennant(player,false)+pennant(enemy,true)+'</div><div class="visual battlevisual">'+battlePlate(b,e)+'<span class="figtag">Signal '+(frame+1)+' / '+b.events.length+' · '+battleNames[e.kind]+'</span></div>'+
+      '<div class="signalstrip"><div><span class="kicker">'+(e.critical?'Raking broadside':battleNames[e.kind])+'</span><h2>'+esc(e.text)+'</h2>'+commentary+'</div><div class="watchcount">In formation<br>'+e.units.filter(x=>x.id>0 && underway(x)).length+' company · '+e.units.filter(x=>x.id<0 && underway(x)).length+' enemy</div></div>'+
       '<div class="playback"><div class="flow">'+btn('pause',paused?'Play':'Pause','deckbutton')+btn('speed',speed+'× speed','deckbutton')+btn('next','Next signal','deckbutton')+'</div><div class="deckprogress">'+meter(frame+1,b.events.length)+'</div>'+btn('skip',frame===b.events.length-1?'Read dispatch →':'Skip to result','primary')+'</div></section>';
   }
-  const side=(u)=>{const live=e.units.find(x=>x.id===u.id);return '<div class="detail"><div class="pairline"><div class="inline">'+face({face:u.face??(u.id>0?0:8)})+'<div><span class="tag">'+(u.id>0?'Free company':'Enemy sail')+'</span><h3>'+esc(u.name)+'</h3></div></div><span class="smallcap">'+u.type+'</span></div><p>'+esc(u.officer)+' · '+(live.away?'left formation':live.hp?'engaged':'sunk')+'</p>'+meter(live.hp,u.max)+'<p>'+live.hp+' / '+u.max+' hull · '+live.ammo+' powder · '+live.crew+' hands</p></div>';};
+  const side=u=>{
+    const {v,status,numbers}=register(u);
+    const personnel=u.stations?.map(seat=>esc(seat.role)+' · '+esc(seat.name)).join('<br>')||'Command · '+esc(u.officer);
+    return '<div class="detail"><div class="pairline"><div class="inline">'+face({face:u.face??(u.id>0?0:8)})+'<div><span class="tag">'+(u.id>0?'Free company':'Enemy sail')+' · '+status+'</span><h3>'+esc(u.name)+'</h3></div></div><span class="smallcap">'+u.type+'</span></div>'+meter(v.hp,u.max)+'<p>'+v.hp+' / '+u.max+' hull · '+numbers+'</p><p class="recordedwatch">'+personnel+'</p></div>';
+  };
   return head('Action at sea  /  Month '+b.month,b.defense?'Battle for Wickwater':b.name,'From the signal log of the '+esc(player?.name||'harbor watch')+'.',winds[b.wind]+'<br>Automatic engagement')+
     '<div class="columns"><section class="card"><div class="visual battlevisual">'+battlePlate(b,e)+'<span class="figtag">Signal '+(frame+1)+' / '+b.events.length+' · '+battleNames[e.kind]+'</span></div>'+
     '<div class="figurefoot"><div><div class="subtle">'+battleNames[e.kind]+'</div><h3 style="font-size:20px">'+esc(e.text)+'</h3>'+commentary+'</div></div><div class="detail"><div class="pairline"><div class="flow">'+btn('pause',paused?'Play':'Pause','tiny')+btn('speed',speed+'× speed','tiny')+btn('next','Next signal','tiny')+'</div>'+btn('skip',frame===b.events.length-1?'Read dispatch →':'Skip to result','button')+'</div><div class="battlebar"><span class="smallcap">Action</span>'+meter(frame+1,b.events.length)+'</div></div></section>'+

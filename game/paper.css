@@ -34,6 +34,32 @@ dialog{padding:0;border:1px solid #8d805e;width:min(520px,calc(100% - 28px));max
 .pilotmark{box-shadow:inset 3px 0 #9c6b32,inset 0 0 0 1px #b08548;background-color:#f3e1b9}
 .pilotmark:focus-visible{outline-offset:1px}
 .columns>*{min-width:0}.field select{max-width:100%}
+.slipway,.passages{display:grid;padding:0;margin:0;list-style:none;background:#eee4cc;border:1px solid var(--rule)}
+.slipway{grid-template-columns:repeat(3,minmax(0,1fr));border-top:0}
+.slipway li,.passages button{padding:9px 13px;border-inline-end:1px solid var(--rule)}
+.slipway li:last-child,.passages button:last-child{border-inline-end:0}
+.slipway small,.passages small,.sailingticket small,.stationorder small,.rivalhead small{display:block;font-size:10px;font-weight:650;letter-spacing:.07em;text-transform:uppercase}
+.slipway b,.passages b,.stationorder b{display:block;font:600 17px var(--serif)}
+.slipway .built{background:#d4ddc6;border-bottom:3px solid var(--sea)}
+.passages{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:14px}
+.passages button{text-align:left;border-top:3px solid transparent}
+.passages button[aria-pressed=true]{background:var(--dark);color:var(--paper);border-top-color:#e5b778}
+.passages button:hover:not([aria-pressed=true]),.stationorder:hover{background:#e3d4af}
+.sailingticket,.rivalhead{padding:12px 15px;display:flex;gap:12px;align-items:center}
+.sailingticket{background:#e5dbc0;justify-content:space-between;flex-wrap:wrap}
+.sailingticket strong{font:600 18px var(--serif)}
+.rivalhead{background:#613e35;color:#ffedcf;border-left:4px solid #c48b5c}
+.detail .rivalhead p{color:#ebd4b4}.rivalhead h3{margin:2px 0}.rivalhead .face{width:51px;height:55px}
+.cutaway{aspect-ratio:4;background:#244548}.stationroll,.cargolist{display:flex;flex-wrap:wrap;gap:7px;margin-top:6px}
+.stationorder{text-align:left;padding:5px 9px;border:1px solid var(--rule);background:#f2e7cb}
+.cargoitem{display:inline-flex;align-items:center;gap:6px;font-size:13px}.cargoitem .trinket{width:31px;height:31px}
+.cutaway~.detail .grid3{margin-top:7px}.recordedwatch{margin-top:8px;padding-left:9px;border-left:2px solid var(--rule)}
+.combatants{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.combatants .pennant{position:static;min-width:0;max-width:none;box-shadow:none;border:0;border-bottom:2px solid #abb998;padding:8px 14px}
+.combatants .pennant.hostile{border-color:#c58768}.combatants .pennant>div:last-child{flex:1;min-width:0}
+.combatants .pennant small{font-size:12px}.combatants .pennant .meter{height:5px;margin:4px 0}
+.theater .visual.battlevisual{aspect-ratio:900/427;min-height:0;max-height:calc(100svh - 305px);background:#254c50}
+@media(max-width:720px){.passages{grid-template-columns:repeat(2,minmax(0,1fr))}.passages button,.slipway li{padding:8px}.combatants .pennant{padding:6px}.combatants .pennant small{font-size:10px}.theater .visual.battlevisual{max-height:none}.slipway b,.passages b{font-size:15px}}
 @media(max-width:600px){.wrap.navin{flex-wrap:wrap;overflow:visible}.navin .navextras{margin-left:auto}.navextras .quiet{min-height:30px}.mast .monthTools{flex-wrap:wrap;justify-content:flex-end}.monthTools .primary{white-space:nowrap}}
 .guidechoice{display:flex;align-items:center;gap:8px;margin:15px 0;color:#334e48;font-weight:600;font-size:14px}
 .guidechoice input{width:18px;height:18px;accent-color:var(--sea)}

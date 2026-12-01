@@ -28,7 +28,8 @@ function crewShip(ship,stations) {
 const at = (unit,trait,station)=>unit.stations.find(({p,role})=>p.trait===trait && (!station || role===station || role==='Skipper'))?.p;
 const station = (unit,role)=>unit.stations.find(x=>x.role===role)?.p || unit.skipper;
 const live = side=>side.filter(u=>!u.away && u.ship.hp>0 && u.ship.crew>0);
-const impression = u=>({...u.ship,away:u.away,officer:u.skipper.name,face:u.skipper.face});
+const impression = u=>({...u.ship,away:u.away,officer:u.skipper.name,face:u.skipper.face,
+  stations:u.stations.map(({role,p})=>({role,name:p.name}))});
 function expedition(s,job='raid') {
   const officers=s.people.filter(p=>!p.hurt && s.orders[p.id]?.job===job);
   const boats=s.ships.filter(b=>job==='raid' || !s.people.some(p=>s.orders[p.id]?.job==='raid' && s.orders[p.id].ship===b.id));

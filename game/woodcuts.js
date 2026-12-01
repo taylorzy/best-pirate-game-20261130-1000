@@ -7,8 +7,8 @@ const circle=(x,y,r,fill)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill
 const group=(transform,body,style='')=>'<g transform="'+transform+'" '+style+'>'+body+'</g>';
 const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
 function noise(i,k=1) {const x=Math.sin(i*42.917+k*76.13)*43758.545;return x-Math.floor(x);}
-function plate(label,body,view='0 0 900 480') {
-  return '<svg class="plate" viewBox="'+view+'" role="img" aria-label="'+globalThis.WickCompany.escapeText(label)+'" preserveAspectRatio="xMidYMid slice">'+body+'</svg>';
+function plate(label,body,view='0 0 900 480',fit='slice') {
+  return '<svg class="plate" viewBox="'+view+'" role="img" aria-label="'+globalThis.WickCompany.escapeText(label)+'" preserveAspectRatio="xMidYMid '+fit+'">'+body+'</svg>';
 }
 const bird=(x,y,k)=>group('translate('+x+' '+y+') scale('+k+')',path('M-14 0 Q-6 -5 0 2 Q5 -8 15 -7 Q5 -3 1 6 Q-6 1 -14 0',ink));
 function mast(x,base,height,wide,color,mark,reef=false) {
@@ -201,6 +201,55 @@ function signalCoast(battle) {
   }
   return out;
 }
+function engagementVessel(type,hostile,flagship,wear) {
+  const canvas=hostile?'#c87956':ivory, flag=hostile?'#643834':red;
+  const shade=hostile?'#994f40':'#c49b69';
+  const cutter=type==='Cutter', frigate=type==='Frigate';
+  const bow=cutter?77:frigate?112:94, stern=cutter?-72:frigate?-115:-91;
+  const depth=cutter?18:frigate?34:26;
+  let rig='';
+  if(cutter) {
+    // Raked gaff, long boom and two flying jibs leave daylight between the sails.
+    rig+=line('M-64 -6 L-14 -120 L91 -20 M-7 -7 L-14 -120',ink,2);
+    rig+=path('M-15 -82 L-57 -109 Q-50 -63 -67 -24 L-10 -13 Z',canvas,ink,1.8);
+    rig+=path('M-57 -109 Q-42 -62 -55 -27 L-67 -24 Q-50 -65 -57 -109Z',shade);
+    rig+=line('M-59 -111 L-14 -83 M-72 -23 L-9 -12',ink,2.7);
+    rig+=path('M-11 -111 L40 -27 Q16 -34 -5 -22 Z M7 -100 L85 -23 Q65 -29 51 -24 Z',canvas,ink,1.4);
+    rig+=line('M-46 -96 Q-40 -57 -49 -31 M-32 -86 Q-28 -52 -33 -25',shade,1.3);
+    rig+=path('M-14 -120 q-15 -8 -32 -1 l10 2 -5 5 27 -3z',flag);
+  } else {
+    const spars=frigate?[[-77,94,22],[-20,145,34],[48,121,28]]:[[-37,130,32],[32,106,27]];
+    for(const [x,height,width] of spars) {
+      rig+=line(`M${x-34} -3 L${x} ${-height} L${x+46} -5`,ink,1.25);
+      rig+=mast(x,-4,height,width,canvas,flag,hostile);
+      // The shrouds fan out to the channels; each successive rung widens.
+      rig+=group(`translate(${x-2} -4)`,line('M-22 0 L0 -49 L-4 0 M-14 0 L0 -49',ink,1.35)+
+        repeat(6,i=>line(`M${-3.15*(i+1)} ${-49+7*(i+1)} l${2.55*(i+1)} 0`,ink,1)));
+    }
+    const fore=frigate?48:32;
+    rig+=line(`M${fore} ${frigate?-131:-116} L${bow+24} -25`,ink,1.6);
+    rig+=path(`M${fore+4} ${frigate?-117:-101} L${bow+14} -28 Q${bow-8} -32 ${fore+12} -13 Z`,canvas,ink,1.3);
+  }
+  const hull=path(`M${stern} -18 Q-18 2 ${bow} -12 Q${bow-9} 10 ${bow-27} ${depth-5} Q4 ${depth+10} ${stern+22} ${depth-2} Q${stern+7} 13 ${stern} -18Z`,deep,ink,2.2);
+  let fittings=line(`M${stern+2} -14 Q0 5 ${bow-2} -10`,ochre,2.6)+
+    line(`M${bow-20} -6 l45 -21`,ink,3);
+  if(frigate) {
+    fittings+=path('M-114 -17 l-2 -17 35 5 7 20z','#75503b',ink,2)+
+      repeat(5,i=>path(`M${-111+i*6} ${-29+i*.8} l4 .5 1 6 -4 -.5z`,ivory));
+  }
+  const ports=cutter?3:frigate?13:8;
+  for(let i=0;i<ports;i++) {
+    const t=i/(ports-1),x=stern+16+t*(bow-stern-39),y=-6+8*Math.sin(t*Math.PI);
+    fittings+=group(`translate(${x} ${y})`,path('M-4 0h8v6h-8z',ink,ochre,1)+line('M-1 3h5',ivory,1.3));
+  }
+  fittings+=line(`M${stern+19} ${depth-6} Q0 ${depth+6} ${bow-25} ${depth-11}`,'#ac8056',1.7);
+  const colors=hostile
+    ?path('M0 -41q-12 -5 -31 0l7 7 -8 8q17 -5 32 0z','#9c422e',ink,1)+path('M-20 -37l5 3 -5 5 -5 -3z',ivory)
+    :path('M0 -41q-14 4 -30 -1v17q15 4 30 0z','#245956',ink,1)+path('M-20 -28l2 -8 3 -3 3 3 1 8z',ivory);
+  fittings+=group(`translate(${stern+6} ${frigate?-32:-16}) scale(${flagship?1:.8})`,line('M0 0v-43',ink,2.3)+colors);
+  if(wear>.22) fittings+=line('M-38 9 l8 3 -4 1 7 3','#c29870',1.8);
+  return rig+hull+fittings;
+}
 function battlePlate(battle,event) {
   let out=sky(true)+bluffs()+signalCoast(battle)+water();
   if(battle.wind===2) {
@@ -218,17 +267,17 @@ function battlePlate(battle,event) {
       const recent=event?.to===b.id && ['hit','sink'].includes(event.kind);
       const flee=event?.from===b.id && event.kind==='retreat';
       const close=event && ['board','duel'].includes(event.kind) && (event.from===b.id || event.to===b.id);
-      const x=close?(enemy?506:394):enemy?696-i*82:202+i*111;
+      const x=close?(enemy?544:353):enemy?673-i*81:236+i*86;
       const layer=i===0?0:1-Math.pow(.54,i);
-      const y=close?(enemy?290:324):enemy?307-80*layer:356-126*layer;
-      const scale=(enemy?1.1:1.42)/(1+i*.69);
-      poses.set(b.id,{x,y});
+      const y=close?(enemy?308:352):enemy?322-79*layer:372-123*layer;
+      const scale=(enemy?1.48:1.7)/(1+i*.69);
+      poses.set(b.id,{x,y,scale});
       if((sinking && !recent) || (leaving && !flee && !(event?.kind==='surrender' && event.to===b.id))) {out+=line('M'+(x-25)+' '+(y+10)+' q20 -7 52 0','#d3c8a5',2);continue;}
       out+=path('M'+(x-102*scale)+' '+(y+23*scale)+' q68 18 '+(176*scale)+' -1 q-64 20 '+(-176*scale)+' 1z','#346c6b');
       const hurt=unit.hp/b.max;
       const damage=hurt<.76?group('translate(-46 -4)',path('M-11 1 l8 -9 -2 6 7 -3 3 8z','#774234')+
         (hurt<.48?repeat(8,j=>circle(-5-j*3,-j*4,4+j*.7,j%2?'#6b7367':'#8c8c76')):'')):'';
-      const sprite=group('scale('+(enemy?-scale:scale)+' '+scale+')',vessel(b.type,enemy,i===0,1-hurt)+damage);
+      const sprite=group('scale('+(enemy?-scale:scale)+' '+scale+')',engagementVessel(b.type,enemy,i===0,1-hurt)+damage);
       const motion=event?.kind==='sink' && recent?'sink':flee?'retreat':close?'board':event?.from===b.id && ['hit','miss'].includes(event.kind)?'fire':event?.to===b.id && event.kind==='hit'?'struck':'sail';
       let ship='<g class="moving-hull" data-x="'+x+'" data-y="'+y+'" data-facing="'+(enemy?-1:1)+'" data-motion="'+motion+'" transform="translate('+x+' '+y+')">'+sprite+'</g>';
       if(motion==='sink') {
@@ -240,23 +289,33 @@ function battlePlate(battle,event) {
   }
   drawGroup(foes,true);drawGroup(allies,false);
   if(event && ['duel','board'].includes(event.kind)) {
-    out+='<g class="grapples">'+repeat(3,i=>line('M'+(405+i*15)+' 322 Q'+(456+i*12)+' 333 '+(493+i*10)+' 293',ink,2))+
-      group('translate(467 251)',circle(0,0,15,deep)+path('M-10 -9l4 1 13 14 -2 3z M11 -10l-1 5 -16 14 -2 -3z',ivory)+line('M-10 4l7 6 m6 0 7 -7',ochre,2))+'</g>';
+    const left=poses.get(Math.max(event.from,event.to)),right=poses.get(Math.min(event.from,event.to));
+    const ax=left.x+36*left.scale,bx=right.x-36*right.scale,mid=(ax+bx)/2;
+    out+='<g class="grapples">'+repeat(3,i=>line(`M${ax+i*7} ${left.y} Q${mid+i*9} ${left.y+8} ${bx+i*7} ${right.y}`,ink,2))+
+      group(`translate(${mid} ${right.y-38})`,circle(0,0,15,deep)+path('M-10 -9l4 1 13 14 -2 3z M11 -10l-1 5 -16 14 -2 -3z',ivory)+line('M-10 4l7 6 m6 0 7 -7',ochre,2))+'</g>';
   }
   if(event?.kind==='surrender') {
     const pos=poses.get(event.to);
     if(pos) out+=group('translate('+pos.x+' '+(pos.y-98)+')',line('M0 6v-30',ink,2)+path('M0 -23q10 -5 23 1l-5 5 5 5q-10 -4 -23 -1z','#f8e9c8',ink,1));
   }
   if(event && ['hit','miss'].includes(event.kind) && poses.has(event.from) && poses.has(event.to)) {
-    const a=poses.get(event.from),b=poses.get(event.to),x=a.x+(a.x<b.x?37:-37),y=a.y+9,tx=b.x,ty=b.y+(event.kind==='miss'?48:0);
-    const cx=(x+tx)/2,cy=Math.min(y,ty)-96;
+    const a=poses.get(event.from),b=poses.get(event.to),dir=Math.sign(b.x-a.x),miss=event.kind==='miss';
+    const x=a.x+dir*51*a.scale,y=a.y+5*a.scale,tx=b.x-dir*(miss?77:25)*b.scale,ty=b.y+(miss?43:5)*b.scale;
+    const cx=(x+tx)/2,cy=Math.min(y,ty)-Math.min(68,Math.abs(tx-x)*.20);
     const arc='M'+x+' '+y+' Q'+cx+' '+cy+' '+tx+' '+ty;
     out+='<g class="shot-trail" stroke-dasharray="1 1"><path d="'+arc+'" fill="none" stroke="#343c3d" stroke-width="4.5" pathLength="1"/><path d="'+arc+'" fill="none" stroke="#ffd28b" stroke-width="2.4" pathLength="1"/></g>';
     out+='<g class="cannonball" data-trajectory="'+[x,y,cx,cy,tx,ty].join(',')+'">'+circle(0,0,5.2,'#ecd29a')+circle(0,0,3.8,ink)+'</g>';
     const plume=(hot)=>repeat(16,i=>circle((noise(i,3)-.5)*32+i*.8,(noise(i,8)-.5)*15-i,2+noise(i,2)*7,hot?['#e9c28c','#f5ddac','#b4a991'][i%3]:['#e5d7b5','#9eaa99','#c3c7af'][i%3]));
-    out+=group('translate('+x+' '+y+')','<g class="gun-smoke">'+plume(true)+'</g>');
-    out+=group('translate('+tx+' '+ty+')','<g class="shot-impact">'+plume(false)+path('M-4 7 l-18 -17 16 6 -5 -25 13 19 9 -19 -2 23 17 -9 -11 17z',event.kind==='hit'?'#efaa55':'#bde1cf',ink,1.3)+
-      repeat(8,i=>line('M'+(noise(i)*33-15)+' '+(-6-noise(i,2)*18)+' l'+(noise(i,4)*18-9)+' -9','#3d4943',1.8))+'</g>');
+    out+=group(`translate(${x} ${y}) scale(${dir} 1)`,'<g class="gun-smoke">'+plume(true)+'</g>'+
+      '<g class="muzzle-flash">'+path('M-3 1l13 -8 -1 5 23 -6 -12 9 22 1 -24 4 6 6 -17 -6z','#efa544',ink,1.2)+
+      path('M0 1l21 -5 -10 5 15 1 -18 2z','#fff3c6')+'</g>');
+    const impactArt=miss
+      ?line('M-31 4q12 -6 23 -2m15 1q12 -4 24 0 M-20 8q20 5 38 -1','#dbe4cd',2.4)+
+        path('M-16 1q2 -8 -9 -17 12 2 18 11 -1 -23 -8 -34 16 12 17 31 6 -13 16 -22 -5 14 -8 24 9 -6 16 -5 -11 7 -14 13z','#d5e6d5','#507e79',1.4)+
+        repeat(6,i=>circle(noise(i,4)*40-20,-14-noise(i,5)*26,1.5+noise(i),ivory))
+      :plume(false)+path('M-4 7 l-18 -17 16 6 -5 -25 13 19 9 -19 -2 23 17 -9 -11 17z','#efaa55',ink,1.3)+
+        repeat(8,i=>line('M'+(noise(i)*33-15)+' '+(-6-noise(i,2)*18)+' l'+(noise(i,4)*18-9)+' -9','#3d4943',1.8));
+    out+=group('translate('+tx+' '+ty+')','<g class="shot-impact">'+impactArt+'</g>');
     if(event.kind==='hit') out+=group('translate('+(tx+36)+' '+(ty-37)+')','<g class="damage-mark">'+path('M-26 -13h53v19h-53z','#6f382c',ivory,1)+
       '<text x="0" y="0" fill="#fff0c8" text-anchor="middle" font-family="Georgia" font-size="13" font-weight="bold">−'+event.damage+'</text></g>');
   }
@@ -267,7 +326,7 @@ function battlePlate(battle,event) {
     [...poses].map(([id,p])=>{const unit=frame.find(u=>u.id===id),mx=8+p.x*.127,my=19+(p.y-120)*.14;
       return !unit.hp || unit.away?line('M'+(mx-2)+' '+(my-2)+' l4 4 m-4 0 4 -4','#8d7056',1.2):
         group('translate('+mx+' '+my+') rotate('+(id>0?72:-75)+')',path('M0 -5 l3 5 -1 4h-4l-1 -4z',id>0?deep:red));}).join('')+'</g>';
-  return plate(battle.name+' · '+allies.map(b=>b.name).join(', ')+' engaging '+foes.map(b=>b.name).join(', '),out+range);
+  return plate(battle.name+' · '+allies.map(b=>b.name).join(', ')+' engaging '+foes.map(b=>b.name).join(', '),out+range,'0 29 900 427','meet');
 }
 function animateEngagement(svg,t) {
   if(!svg) return;
@@ -289,7 +348,8 @@ function animateEngagement(svg,t) {
   ball.setAttribute('transform','translate('+(q*q*x+2*q*p*cx+p*p*tx)+' '+(q*q*y+2*q*p*cy+p*p*ty)+')');
   svg.querySelector('.shot-trail').setAttribute('stroke-dashoffset',String(1-p));
   const smoke=svg.querySelector('.gun-smoke'),impact=svg.querySelector('.shot-impact');
-  smoke.setAttribute('transform','translate('+(-t*11)+' '+(-t*9)+') scale('+(.25+Math.min(1,t*3))+')');
+  svg.querySelector('.muzzle-flash').setAttribute('opacity',String(Math.max(0,1-t*3.6)));
+  smoke.setAttribute('transform','translate('+(t*22)+' '+(-t*20)+') scale('+(.45+Math.min(1,t*3))+')');
   smoke.setAttribute('opacity',String(1-t*.45));
   const hit=Math.max(0,(t-.67)/.33);
   impact.setAttribute('transform','scale('+Math.min(1,hit*4)+')');
@@ -298,6 +358,30 @@ function animateEngagement(svg,t) {
   if(mark) mark.setAttribute('opacity',String(Math.min(1,hit*6)));
 }
 
+function deckSection(ship,stations) {
+  const timber='#9d6949',beam='#604b38',brass='#e1b36a';
+  const label=(x,y,word)=>'<text x="'+x+'" y="'+y+'" text-anchor="middle" fill="#ead6a7" font-family="Georgia" font-size="13">'+word+'</text>';
+  const ribs=repeat(13,i=>line('M'+(124+i*30)+' 81 q1 20 10 '+(34+6*Math.sin(i*Math.PI/12)),beam,2));
+  const wheel=group('translate(95 53)',line('M0 1v18',ink,3)+circle(0,0,11,ink)+circle(0,0,8,brass)+
+    repeat(8,i=>group('rotate('+i*45+')',line('M0 0v-14',ink,2)))+circle(0,0,3,brass));
+  const gun=group('translate(311 56)',path('M-21 5l6 -10 14 -1 20 3 5 6 -3 3z',timber,ink,2)+
+    path('M-12 -7q-6 -2 -2 -7l35 -1 7 -2 2 7 -7 1z',deep,ink,1.8)+circle(-12,8,5,ink)+circle(17,8,5,ink));
+  const powder=repeat(ship.ammo,i=>group('translate('+(381+(i%7)*14)+' '+(106-16*Math.floor(i/7))+')',
+    path('M-5 -8q5 -2 10 0 3 8 0 14 -5 2 -10 0 -3 -7 0 -14z',timber,ink,1.2)+line('M-5 -5h10m-11 8h12',ink,1.4)));
+  const stationX={Skipper:141,Helm:74,Guns:278,Marines:387,Lookout:223};
+  const crew=stations.map(({role},i)=>group('translate('+((stationX[role]||180)+i*4)+' '+(role==='Lookout'?23:63)+') scale(1.8)',deckHand(0,0,ink))).join('');
+  const section=path('M0 0h600v150H0z','#244548')+
+    repeat(5,i=>line('M18 '+(91+i*8)+'q34 -4 71 0m430 0q36 -4 62 -1','#61827c',1))+
+    path('M40 50l40 8 15 10q153 15 369 0l80 -12 34 -16 -22 42q-24 38 -78 44 -159 18 -345 1 -63 -6 -79 -33z',timber,ink,3)+
+    path('M67 75q220 16 479 -7 -21 43 -74 50 -167 16 -336 1 -44 -5 -69 -44z','#d3aa72',beam,2)+ribs+
+    line('M127 81l9 35 M258 83v39 M361 81l-3 41 M500 76l-9 36',beam,5)+
+    line('M49 58q98 42 498 5l36 -19',brass,3)+
+    path('M211 2h6l4 68h-10z',timber,ink,2)+line('M147 69l66 -62 54 65 M208 25h26',brass,1.6)+
+    path('M203 25h32l-5 7h-22z',timber,ink,1.4)+wheel+gun+powder+crew+
+    label(96,23,'Helm')+label(308,24,'Gun deck')+label(427,51,'Magazine')+
+    line('M96 27v8 M308 28v8 M427 54v25',brass,1);
+  return plate(ship.type+' deck section · '+ship.crew+' hands · '+ship.ammo+' powder',section,'0 0 600 150');
+}
 const waypoints=[[171,213],[412,118],[684,315],[682,100]];
 function chartPlate(s,watch=[]) {
   const paper='#ead8ae',seaInk='#456865',coast='#b2ad82';
@@ -326,7 +410,6 @@ function chartPlate(s,watch=[]) {
   const [tx,ty]=waypoints[s.target];
   out+='<path d="M329 337 Q'+(tx-28)+' 282 '+tx+' '+ty+'" fill="none" stroke="#a34f37" stroke-width="3.5" stroke-dasharray="3 8" stroke-linecap="round"/>';
   const fleet=watch.map(u=>u.ship);
-  if(!fleet.length && s.ships[0]) fleet.push(s.ships[0]);
   for(let i=Math.min(2,fleet.length-1);i>=0;i--) {
     const t=.25+i*.15,cx=tx-28,cy=282;
     const x=(1-t)**2*329+2*(1-t)*t*cx+t*t*tx,y=(1-t)**2*337+2*(1-t)*t*cy+t*t*ty;
@@ -337,7 +420,15 @@ function chartPlate(s,watch=[]) {
   out+=beacon(315,357,.35)+label(315,389,'Wickwater Yard',18);
   for(const [i,[x,y]] of waypoints.entries()) {
     const active=s.target===i;
-    const m=circle(x,y,active?12:8,active?'#ad5136':seaInk)+circle(x,y,3,paper)+label(x,y+32,['Tallow Reach','Gull Narrows','Cinder Sound','The Iron Gate'][i],active?20:17)+
+    const color=active?'#963f30':seaInk;
+    const flag=group('translate('+x+' '+y+')',line('M0 -2v-33',ink,2.2)+
+      path('M1 -33q12 -4 24 1l-6 5 5 5q-12 -4 -23 0z',color,ink,1)+
+      (s.rivals[i].seized?line('M5 -27l3 2 5 -5',ivory,1.8):''));
+    const name=['Tallow Reach','Gull Narrows','Cinder Sound','The Iron Gate'][i];
+    const m=(active?circle(x,y,19,paper)+circle(x,y,16,color):'')+
+      circle(x,y,active?12:8,active?paper:color)+circle(x,y,3,active?color:paper)+flag+
+      (active?group('translate('+x+' '+(y+30)+')',path('M-78 -13h156l-4 14 4 9h-156l4 -10z',deep)+
+        '<text y="4" text-anchor="middle" fill="'+ivory+'" font-family="Georgia" font-size="18" font-weight="bold">'+name+'</text>'):label(x,y+31,name,18))+
       '<circle cx="'+x+'" cy="'+y+'" r="27" fill="transparent"/>';
     out+='<g data-water="'+i+'" class="map-point">'+m+'</g>';
   }
@@ -396,5 +487,5 @@ function keepsake(index) {
   ];
   return plate('Engraved keepsake',path('M0 0h56v56H0z','#e7d7ae')+art[index],'0 0 56 56');
 }
-globalThis.WickWoodcuts=Object.freeze({vessel,dockyardPlate,battlePlate,animateEngagement,chartPlate,portrait,keepsake});
+globalThis.WickWoodcuts=Object.freeze({vessel,deckSection,dockyardPlate,battlePlate,animateEngagement,chartPlate,portrait,keepsake});
 }
