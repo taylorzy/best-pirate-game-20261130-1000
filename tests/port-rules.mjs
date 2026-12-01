@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {campaign,fittingLimits,hireChance,recruit,setOrder} from '../game/company.mjs';
+import {campaign,fittingLimits,hireChance,recommendRaid,recruit,setOrder} from '../game/company.mjs';
 import {endMonth} from '../game/month.mjs';
 
 function worker(seed,job,extra={}) {
@@ -44,6 +44,21 @@ while(recover.coin<30 || recover.wood<19) {
 }
 setOrder(recover,recover.captain,{job:'build',type:'Cutter'});endMonth(recover);
 assert.equal(recover.ships[0].type,'Cutter');assert.equal(recover.status,'playing');
+const firstPassage={seeds:512,battles:0,wins:0,losses:0,treasures:0};
+for(let i=0;i<firstPassage.seeds;i++) {
+  const s=campaign(647+i*7907);
+  endMonth(s);
+  recommendRaid(s);
+  endMonth(s);
+  assert.equal(s.battles.length,1);
+  const b=s.battles[0];
+  assert.equal(b.name,'Tallow Reach');
+  firstPassage.battles++;
+  if(b.won) firstPassage.wins++;else firstPassage.losses++;
+  firstPassage.treasures+=s.cargo.length-1;
+}
+assert(firstPassage.wins>firstPassage.seeds*.9 && firstPassage.losses>0);
+assert(firstPassage.treasures>0 && firstPassage.treasures<firstPassage.wins);
 console.log(JSON.stringify({seeds:samples,distinctDomesticActions:true,tierOneCutterGunLimit:limits.guns,brigRequiresTierTwo:true,
   trainingAt20And80:training,weakAndStrongRecruiters:{hires:[counts.lowSigned,counts.highSigned],meanPeakAttribute:[counts.lowTalent/samples,counts.highTalent/samples]},
-  firstMonthDefeats:counts.firstMonthDefeats,idleCompanyDefeats:counts.idleLost,recoveredFromZeroShipsAndStoresInMonths:recover.month-1},null,2));
+  firstMonthDefeats:counts.firstMonthDefeats,idleCompanyDefeats:counts.idleLost,recoveredFromZeroShipsAndStoresInMonths:recover.month-1,firstPassage},null,2));

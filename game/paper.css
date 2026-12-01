@@ -33,6 +33,8 @@ dialog{padding:0;border:1px solid #8d805e;width:min(520px,calc(100% - 28px));max
 .panelhead+.pilotcard{margin:0;border-top:0;border-right:0}
 .pilotmark{box-shadow:inset 3px 0 #9c6b32,inset 0 0 0 1px #b08548;background-color:#f3e1b9}
 .pilotmark:focus-visible{outline-offset:1px}
+.columns>*{min-width:0}.field select{max-width:100%}
+@media(max-width:600px){.wrap.navin{flex-wrap:wrap;overflow:visible}.navin .navextras{margin-left:auto}.navextras .quiet{min-height:30px}.mast .monthTools{flex-wrap:wrap;justify-content:flex-end}.monthTools .primary{white-space:nowrap}}
 .guidechoice{display:flex;align-items:center;gap:8px;margin:15px 0;color:#334e48;font-weight:600;font-size:14px}
 .guidechoice input{width:18px;height:18px;accent-color:var(--sea)}
 .passagebar,.practicebar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;border-block:1px solid var(--rule);padding:8px 0;margin-bottom:12px;font:16px var(--serif)}

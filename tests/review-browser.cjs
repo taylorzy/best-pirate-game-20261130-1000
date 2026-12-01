@@ -168,6 +168,7 @@ async function verify(browser,address,offline,legacy) {
     const migrated=await state(),expected=structuredClone(legacy);
     expected.people.find(p=>p.id===expected.captain).loyalty=null;
     assert.deepEqual(migrated,expected);
+    assert.equal(await page.locator('.pilotcard,.pilotmark,.passagebar,.practicebar').count(),0);
     const prize=migrated.ships.find(b=>b.name.startsWith('Prize '));
     await nav('Fleet');await page.locator('[data-act=boat][data-id="'+prize.id+'"]').click();
     await rename('Prise du Matin');await page.reload();
@@ -187,7 +188,7 @@ async function main() {
   const browser=await chromium.launch({executablePath:process.env.WICKWATER_CHROME,ignoreDefaultArgs:['--mute-audio'],
     args:['--disable-background-networking','--autoplay-policy=user-gesture-required']});
   try {
-    const file=pathToFileURL(path.resolve(__dirname,'../game/index.html')).href;
+    const file=pathToFileURL(process.env.WICKWATER_DISTRIBUTION || path.resolve(__dirname,'../game/index.html')).href;
     const legacy=legacySave(),results=[await verify(browser,file,true,legacy)];
     if(process.argv[2]) results.push(await verify(browser,process.argv[2],false,legacy));
     console.log(JSON.stringify({browser:browser.version(),results},null,2));

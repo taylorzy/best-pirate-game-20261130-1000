@@ -16,6 +16,16 @@ Extract the files into one folder and open `game/index.html` in desktop Chrome. 
 
 Use the **1–5** keys to change stations and **Escape** to close an order sheet. The Field guide explains command capacity, ship fittings, weather, treasure and home defense.
 
+## The first three watches
+
+Leave **Guide my first three months** checked on the naming sheet for short notes beside the actual orders. Follow the highlighted officer or use **Next note** and **Back**. You can visit any station, revise a suggested order, or dismiss the notes.
+
+In month one, repair the stolen cutter and choose jobs for the two remaining officers. The dispatch records each officer’s return, including refusals and work deferred for lack of stores. In month two, **Plan a naval battle** opens the Chart. **Draft sailing orders** assigns available hands, and **Sail the assigned watch** resolves the month. Tallow Reach offers a single enemy cutter. You can pick another target, change the crew, or end the month ashore. The signal deck shows each shot, boarding action and withdrawal as recorded by the battle engine.
+
+In month three, check the dispatch before spending the proceeds. Inspect the surviving fleet, give an instrument to the officer who can use it, or write another shore order. Normal campaign play continues after the third watch.
+
+For a fresh run through the opening, use **Field guide → Replay first watch** and sign the practice articles. Practice uses its own save in this tab and survives a reload. **Return to my campaign** leaves practice and reopens the main save. Existing campaigns can use this option at any point.
+
 Name a new hull when laying its keel. Use **Fleet → Rename ship** to enter a new name for any vessel, including a captured prize. Earlier dispatches and battle replays keep the names used at the time. To start over, choose **New company** in the Field guide and sign fresh articles. Cancelling keeps your saved campaign.
 
 Your captain can be wounded, lose a ship or retreat under fire. Loyalty belongs to sworn officers. Reserve loyalty keepsakes for them and give skill-enhancing instruments to any officer who needs them.

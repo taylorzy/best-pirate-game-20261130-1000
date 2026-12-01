@@ -8,6 +8,7 @@ async function play() {
   const {plan}=await import('./campaigns.mjs');
   const {endMonth}=await import('../game/month.mjs');
   const dir=path.resolve(process.argv[2]),seed=Number(process.argv[3]||1731);
+  const passive=process.argv.includes('--stay-ashore');
   mkdirSync(dir,{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.WICKWATER_CHROME,headless:true,args:['--disable-background-networking']});
   try {
@@ -30,19 +31,22 @@ async function play() {
       await page.screenshot({path:target,type:'jpeg',quality:89});
       captures.push(target);
     }
-    await page.goto(pathToFileURL(path.resolve(__dirname,'../game/index.html')).href+'?seed='+seed);
+    await page.goto(pathToFileURL(process.env.WICKWATER_DISTRIBUTION || path.resolve(__dirname,'../game/index.html')).href+'?seed='+seed);
     await page.getByLabel('Captain’s name').fill('Maren Vale');
     await page.getByLabel('Name of the stolen cutter').fill('Saffron Lark');
+    await page.locator('#guided').uncheck();
     await page.getByRole('button',{name:'Found company'}).click();
-    let company=await state(),developed=false,chart=false,officers=false;
+    let company=await state(),developed=false,chart=false,cinder=false,officers=false;
     while(company.status==='playing' && company.month<=36) {
-      const desired=structuredClone(company);plan(desired,'balanced');
+      const desired=structuredClone(company);
+      if(passive) {for(const p of desired.people) desired.orders[p.id]={job:'trade'};}
+      else plan(desired,'balanced');
       if(!officers && company.rivals.some(r=>r.seized) && company.cargo.length) {
         await go('Officers');const pilot=company.people.find(p=>p.name==='Linn Tern'||p.name==='Sable Rusk');
         if(pilot) await click('person',pilot.id);
         await capture('officers-month-'+company.month);officers=true;
       }
-      if(company.cargo.length) {
+      if(!passive && company.cargo.length) {
         const loyal=company.people.filter(p=>!p.hurt && p.id!==company.captain).sort((a,b)=>a.loyalty-b.loyalty)[0];
         if(loyal) {await go('Officers');await click('person',loyal.id);await click('gift');}
       }
@@ -64,6 +68,9 @@ async function play() {
       await go('Chart');await select('water',desired.target);await select('commander',desired.lead);
       if(!chart && desired.target>=1 && Object.values(desired.orders).some(o=>o.job==='raid')) {
         await capture('chart-month-'+company.month);chart=true;
+      }
+      if(!cinder && desired.target===2 && Object.values(desired.orders).some(o=>o.job==='raid')) {
+        await capture('cinder-chart-month-'+company.month);cinder=true;
       }
       const pre=await state(),expected=structuredClone(pre);endMonth(expected);
       await click('resolve');
@@ -89,7 +96,14 @@ async function play() {
     }
     await page.locator('.ending').waitFor();
     assert.deepEqual(errors,[]);assert.deepEqual(remote,[]);assert.notEqual(company.status,'playing');
-    console.log(JSON.stringify({seed,status:company.status,ended:company.month-1,at:new Date().toISOString(),months,captures,remote,errors},null,2));
+    if(passive) {
+      assert.equal(company.status,'defeat');assert.equal(company.month-1,20);
+      assert.equal(company.wins,0);
+    } else if(seed===1731) {
+      assert.equal(company.status,'victory');assert.equal(company.month-1,21);
+      assert.equal(company.battles.at(-1).name,'The Iron Gate');
+    }
+    console.log(JSON.stringify({seed,policy:passive?'stay ashore':'balanced',status:company.status,ended:company.month-1,at:new Date().toISOString(),months,captures,remote,errors},null,2));
   } finally {await browser.close();}
 }
 play().catch(e=>{console.error(e);process.exitCode=1;});

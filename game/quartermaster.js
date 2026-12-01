@@ -18,12 +18,14 @@ let practice=false,s;
 try {s=readCompany(sessionStorage,practiceSlot);practice=!!s;} catch {}
 if(!s) {try {s=readCompany(localStorage,slot);} catch {}}
 let firstRun=!s;
+let savedLocally=!firstRun;
 function openingSeed() {
   const requested=new URLSearchParams(location.search).get('seed');
   return requested && /^\d{1,10}$/.test(requested)?Number(requested):crypto.getRandomValues(new Uint32Array(1))[0];
 }
 if(firstRun) s=campaign(openingSeed());
 const savedCaptain=s.people.find(p=>p.id===s.captain);
+const needsMigration=!s.blockade || (savedCaptain && savedCaptain.loyalty!==null);
 if(savedCaptain) savedCaptain.loyalty=null;
 if(!s.blockade) {
   s.blockade=Math.max(36,s.month+3);
@@ -33,6 +35,7 @@ let page='Dockyard',who=s.captain,shipId=s.ships[0]?.id,issue=0,reportIndex=0;
 let edit=null,editId=0,replay=null,frame=0,segment=0,speed=1,paused=false,raf=0,toastTimer=0,previousTime=0,deckView=true;
 const tabs=['Dockyard','Officers','Fleet','Chart','Journal'];
 if(watch.active(s) && tabs.includes(s.firstWatch.station)) page=s.firstWatch.station;
+if(watch.active(s)) {who=s.firstWatch.officer??who;shipId=s.firstWatch.ship??shipId;}
 const icons={
   Dockyard:'M3 19h18M5 17V8l5-4 5 4v9M8 17v-5h4v5M15 10l4-3v10',
   Officers:'M9 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21v-3q0-5 7-5t7 5v3M15 5q5 0 5 4t-4 4m2 2q4 1 4 6',
@@ -61,8 +64,9 @@ const boatName=id=>s.ships.find(b=>b.id===id)?.name || 'first berth';
 function save() {
   try {
     (practice?sessionStorage:localStorage).setItem(practice?practiceSlot:slot,JSON.stringify({version:1,company:s}));
+    savedLocally=true;
     return true;
-  } catch {toast('Browser storage unavailable. Keep this tab open.');return false;}
+  } catch {savedLocally=false;toast('Browser storage unavailable. Keep this tab open.');return false;}
 }
 function toast(txt) {clearTimeout(toastTimer);$('#toast').textContent=txt;toastTimer=setTimeout(()=>$('#toast').textContent='',2600);}
 function audioControls(cls) {
@@ -70,9 +74,10 @@ function audioControls(cls) {
   return toggle('music','Music',sound.music)+toggle('sound','SFX',sound.enabled);
 }
 function header() {
+  const monthAction=firstPassage() && !expedition(s).length?'End month ashore':'End month &nbsp; →';
   $('#masthead').innerHTML='<div class="wrap mast"><button class="brand" data-page="Dockyard">'+seal+'<span><b>WICKWATER</b><small>THE LAST FREE PORT</small></span></button><div class="purse">'+
     '<span class="resource">'+icon('coin')+'<b>'+s.coin+'</b><span>coin</span></span><span class="resource">'+icon('wood')+'<b>'+s.wood+'</b><span>timber</span></span>'+
-    '<div class="monthTools"><strong>Month '+String(page==='Battle'?replay.month:s.month).padStart(2,'0')+'</strong>'+btn('resolve','End month &nbsp; →','primary',s.status!=='playing' || page==='Battle'?'disabled':'')+'</div></div></div>';
+    '<div class="monthTools"><strong>Month '+String(page==='Battle'?replay.month:s.month).padStart(2,'0')+'</strong>'+btn('resolve',monthAction,'primary',s.status!=='playing' || page==='Battle'?'disabled':'')+'</div></div></div>';
   $('#navigation').innerHTML='<div class="wrap navin"><div class="tabs">'+tabs.map((t,i)=>'<button title="'+(i+1)+' · '+t+'" data-page="'+t+'" class="tab '+(page===t?'active':'')+'" '+(page===t?'aria-current="page"':'')+'>'+icon(t)+t+'</button>').join('')+'</div><div class="navextras">'+audioControls('quiet')+btn('guide','Field guide','quiet')+'</div></div>';
 }
 function head(k,title,intro,detail='') {
@@ -91,14 +96,20 @@ function availableForDraft() {
   return s.people.filter(p=>!p.hurt && !s.firstWatch.ashore?.includes(p.id) && s.orders[p.id]?.job==='defend');
 }
 function sailingLink() {
-  return btn('plot','Plan a raid · '+esc(waters[s.target].name)+' →','primary green');
+  return btn('plot','Plan a naval battle · '+esc(waters[s.target].name)+' →','primary green');
 }
 function marginNotes() {
   if(page==='Battle') return;
   const title=$('.pagehead');
   if(practice) title.insertAdjacentHTML('beforebegin','<div class="practicebar"><b>Practice voyage</b>'+btn('leavePractice','Return to my campaign','tiny')+'</div>');
   const guided=watch.active(s);
-  if(!guided && !firstPassage()) return;
+  if(!guided) {
+    if(firstPassage() && ['Dockyard','Journal','Chart'].includes(page)) {
+      const message=page==='Chart'?'Sailing orders · '+waters[s.target].name:'Sailing notice · One enemy cutter off Tallow Reach';
+      title.insertAdjacentHTML('afterend','<div class="passagebar"><span>'+esc(message)+'</span>'+(page==='Chart'?sailControls():sailingLink())+'</div>');
+    }
+    return;
+  }
   const openBook=btn('resumeLeaf','Open pilot’s note','tiny');
   const quiet=btn('fold','Dismiss notes','quiet');
   const entry=s.history[reportIndex];
@@ -109,16 +120,12 @@ function marginNotes() {
     const summary=sea ? 'Officers’ returns below list each job. '+(deferred?deferred+' deferred for lack of stores.':'No orders deferred for lack of stores.')+' Tallow Reach is patrolled by a lone tithe cutter.'
       : (s.battles.length ? entry.lines.slice(entry.shoreCount,entry.fleetStart).filter(l=>/prize:|[Rr]epulsed|Brought home/.test(l)).concat(entry.lines.slice(entry.fleetStart,entry.fleetStart+1)).join(' ') : 'Your ships stayed in port. Review the watch below and choose work for the coming month.');
     const controls=sea?sailingLink():leaf(6,'Inspect fleet →','primary green')+leaf(7,'Open strongbox','tiny');
-    title.insertAdjacentHTML('afterend',pilotCard(sea?'Sailing notice · Month 2':'After the action · Month 3',sea?'A cutter off Tallow Reach':'Settle the account',summary||'Read the recorded outcome below.',controls+(guided?quiet:'')));
+    title.insertAdjacentHTML('afterend',pilotCard(sea?'Sailing notice · Month 2':'After the action · Month 3',sea?'A cutter off Tallow Reach':'Settle the account',summary||'Read the recorded outcome below.',controls+quiet));
     return;
   }
-  if(!guided && page!=='Chart') {
-    title.insertAdjacentHTML('afterend','<div class="passagebar"><span>One enemy sail off Tallow Reach</span>'+sailingLink()+'</div>');
-    return;
-  }
-  const index=s.firstWatch.bookmark,lesson=watch.notes(s)[index];
-  if(!guided || (page==='Chart' && firstPassage() && lesson.page!==page)) {
-    title.insertAdjacentHTML('afterend',pilotCard('Sailing notice','Make ready for '+waters[s.target].name,'Choose waters and stations below. Muster drafts shipboard orders for available hands. End month sails the watch you have written.',sailControls()+(guided?openBook:'')));
+  const index=s.firstWatch.bookmark,lesson=watch.notes(s,who,shipId)[index];
+  if(page==='Chart' && firstPassage() && lesson.page!==page) {
+    title.insertAdjacentHTML('afterend',pilotCard('Sailing notice','Make ready for '+waters[s.target].name,'Choose waters and stations below. Muster drafts shipboard orders for available hands. End month sails the watch you have written.',sailControls()+openBook+quiet));
     return;
   }
   if(page!==lesson.page) {
@@ -129,17 +136,18 @@ function marginNotes() {
   target?.classList.add('pilotmark');
   target?.setAttribute('aria-describedby','pilot-copy');
   let controls='';
+  const reference=lesson.month<s.month;
+  if(reference) controls+=leaf((s.month-1)*3,'Return to month '+s.month,'button');
   if(page==='Chart' && firstPassage()) controls+=sailControls();
   if(page==='Dockyard' && firstPassage()) controls+=sailingLink();
-  if(index===2) controls+=btn('resolve','Resolve the watch →','primary green');
-  if(index===6 && s.ships.length) controls+=btn('shipJob','Order repairs…','button','data-job="repair" data-id="'+s.ships[0].id+'"');
+  if(index===2 && !reference) controls+=btn('resolve','Resolve the watch →','primary green');
+  if(index===6) controls+=btn('shipJob',esc(jobs[lesson.job][0])+'…','button','data-job="'+lesson.job+'" data-id="'+(lesson.ship||0)+'"');
   if(index>0) controls+=leaf(index-1,'← Back');
   if(index<s.month*3-1) controls+=leaf(index+1,'Next note →');
   if(index===8) controls+=btn('fold','Take command','primary green');else controls+=quiet;
-  const markup=pilotCard('First watch  /  Month '+lesson.month+'  ·  '+(index%3+1)+'/3',lesson.title,lesson.text,controls);
-  if(page==='Dockyard') $('.columns .panelhead').insertAdjacentHTML('afterend',markup);
-  else if(page==='Chart') $('.columns').firstElementChild.insertAdjacentHTML('afterbegin',markup);
-  else title.insertAdjacentHTML('afterend',markup);
+  const label=reference?'Earlier note · current fleet / Month ':'First watch / Month ';
+  const markup=pilotCard(label+lesson.month+'  ·  '+(index%3+1)+'/3',lesson.title,lesson.text,controls);
+  $('.columns .panelhead').insertAdjacentHTML('afterend',markup);
   $('.pilotcard p').id='pilot-copy';
 }
 function sailControls() {
@@ -286,7 +294,7 @@ function render() {
 function visit(next) {
   if(!tabs.includes(next)) return;
   cancelAnimationFrame(raf);clearTimeout(toastTimer);$('#toast').textContent='';page=next;
-  if(watch.active(s)) {s.firstWatch.station=page;save();}
+  if(watch.active(s)) {Object.assign(s.firstWatch,{station:page,officer:who,ship:shipId});save();}
   render();window.scrollTo(0,0);
 }
 function dialog(k,title,body,closable=true) {
@@ -301,7 +309,7 @@ function foundingSheet(training=false) {
     '<p>A stolen, damaged cutter. Two sworn hands. An abandoned dockyard to call home. Take the Gull and Cinder seals, then break the Crown blockade.</p>'+
     (training?note('A separate three-month voyage in this tab. Return to your saved company at any time.'):firstRun?'':note('Signing these articles replaces your current company.',true))+
     '<form id="articles" data-practice="'+training+'">'+nameField('captainName','Captain’s name',training?current.name:'Kit Rook')+nameField('shipName','Name of the stolen cutter',training?s.ships[0]?.name||'Wick Finch':'Wick Finch')+
-    (training?'':'<label class="guidechoice"><input type="checkbox" id="guided" checked> Guide my first three months</label>')+
+    (training?'':'<label class="guidechoice"><input type="checkbox" id="guided" '+(firstRun || watch.active(s)?'checked':'')+'> Guide my first three months</label>')+
     '<div class="endbar">'+(firstRun?'':'<button type="button" data-act="close" class="tiny">Keep current company</button>')+
     '<button class="primary" type="submit">'+(training?'Launch practice voyage →':'Found company →')+'</button></div></form>',!firstRun);
 }
@@ -438,7 +446,7 @@ document.addEventListener('click',event=>{
     for(const p of draft.people) if(draft.orders[p.id]?.job==='raid') setOrder(s,p.id,draft.orders[p.id]);
     s.lead=draft.lead;
     watch.turnPage(s,5);save();render();
-    const control=$('.pilotcard button');
+    const control=$('.pilotcard button,.passagebar button');
     control?.focus();
     return;
   }
@@ -459,8 +467,8 @@ document.addEventListener('click',event=>{
     if(b) dialog('Fleet register','Rename ship','<form id="register" data-id="'+id+'">'+nameField('registeredName','Registered name',b.name)+'<div class="endbar"><button type="button" class="tiny" data-act="close">Cancel</button><button class="primary">Enter name</button></div></form>');
     return;
   }
-  if(act==='person') {who=id;return render();}
-  if(act==='boat') {shipId=id;return render();}
+  if(act==='person') {who=id;if(watch.active(s)) {s.firstWatch.officer=id;save();}return render();}
+  if(act==='boat') {shipId=id;if(watch.active(s)) {s.firstWatch.ship=id;save();}return render();}
   if(act==='edit') return startEdit(id);
   if(act==='raidOrder') return startEdit(id,{job:'raid'});
   if(act==='shipJob') {const p=best(s.people.filter(p=>!p.hurt),engineering);if(p)return startEdit(p.id,{job:el.dataset.job,ship:id||s.ships[0]?.id},true);return toast('All officers are in the infirmary.');}
@@ -496,10 +504,13 @@ $('#desk').addEventListener('submit',e=>{
   e.preventDefault();
   if(e.target.id==='articles') {
     const training=e.target.dataset.practice==='true';
-    const company=campaign(firstRun?s.seed:crypto.getRandomValues(new Uint32Array(1))[0],$('#captainName').value,$('#shipName').value);
+    const company=campaign(firstRun?s.seed:training?openingSeed():crypto.getRandomValues(new Uint32Array(1))[0],$('#captainName').value,$('#shipName').value);
     watch.begin(company,training || $('#guided').checked);
     if(training) {
-      try {sessionStorage.setItem(practiceSlot,JSON.stringify({version:1,company}));}
+      try {
+        if((!savedLocally || !localStorage.getItem(slot)) && !save()) return;
+        sessionStorage.setItem(practiceSlot,JSON.stringify({version:1,company}));
+      }
       catch {return toast('This tab cannot save a separate practice voyage.');}
       practice=true;
     }
@@ -534,5 +545,5 @@ document.addEventListener('keydown',e=>{
   if(/^[1-5]$/.test(e.key)) {e.preventDefault();visit(tabs[Number(e.key)-1]);}
 });
 render();
-if(firstRun) foundingSheet();else if(!practice && !s.firstWatch) save();
+if(firstRun) foundingSheet();else if(needsMigration) save();
 }

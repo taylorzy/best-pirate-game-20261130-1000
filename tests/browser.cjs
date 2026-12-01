@@ -88,7 +88,7 @@ async function main() {
   try {
     const directory=process.argv[2];
     if(directory) mkdirSync(directory,{recursive:true});
-    const local=pathToFileURL(path.resolve(__dirname,'../game/index.html')).href;
+    const local=pathToFileURL(process.env.WICKWATER_DISTRIBUTION || path.resolve(__dirname,'../game/index.html')).href;
     const results=[await inspect(browser,local,directory,true)];
     if(process.argv[3]) results.push(await inspect(browser,process.argv[3],null,false));
     console.log(JSON.stringify({at:new Date().toISOString(),browser:browser.version(),results},null,2));

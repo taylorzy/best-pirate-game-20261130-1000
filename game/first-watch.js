@@ -4,13 +4,27 @@
 const {best, engineering, waters, treasureTypes} = globalThis.WickCompany;
 const {expedition} = globalThis.WickEngagement;
 
-function notes(s) {
-  const boat = s.ships[0];
+function strongbox(s, officer) {
+  const items=s.cargo.map((item,index)=>({index,details:treasureTypes[item]}))
+    .filter(({details:[,attr]})=>attr!=='loyalty' || officer.id!==s.captain);
+  const fit=best(items,({details:[,attr]})=>attr==='loyalty'?(officer.loyalty<49?100:0):officer[attr]);
+  if(!fit) return {anchor:'[data-act="edit"]', text:s.cargo.length?'This keepsake is for a sworn officer. Select one on the company roll.':'The strongbox is empty. Train an attribute or hire another officer with this month’s order.'};
+  const [name,attr,value]=fit.details;
+  const gain=Math.min(99-officer[attr],attr==='loyalty'?20:value);
+  const example=name+' can raise '+officer.name+'’s '+attr+' from '+officer[attr]+' to '+(officer[attr]+gain)+'. ';
+  return {anchor:'[data-act="gift"][data-index="'+fit.index+'"]',text:example+'Gifts steady sworn officers. Low loyalty risks a refused order. The captain takes no loyalty test.'};
+}
+function notes(s, officerId, shipId) {
+  const boat = s.ships.find(b=>b.id===shipId) || s.ships[0];
   const hands = s.people.filter(p => !p.hurt);
   const carpenter = best(hands, engineering);
   const recruiter = best(hands, p => p.charisma);
-  const sworn = best(s.people.filter(p => p.id !== s.captain), p => -p.loyalty);
+  const recipient = s.people.find(p=>p.id===officerId) || s.people[0];
+  const keepsake = strongbox(s,recipient);
   const fleet = expedition(s);
+  const chief=fleet.flatMap(u=>u.stations).find(({p})=>p.id===s.lead)?.p || best(fleet.map(u=>u.skipper),p=>p.leadership);
+  const refit = !boat ? 'build' : boat.hp < boat.max ? 'repair' :
+    boat.ammo < 14 || boat.crew < boat.capacity ? 'supply' : 'guns';
   const officerButton = p => p ? '[data-act="edit"][data-id="'+p.id+'"]' : '[data-act="shore"]';
   return [
     {month:1, page:'Dockyard', title:'Put one hand to each job', anchor:officerButton(carpenter),
@@ -24,11 +38,10 @@ function notes(s) {
     {month:2, page:'Chart', title:'Choose who takes the deck', anchor:'[data-act="muster"]',
       text:'Muster a watch drafts sailing orders. Change any officer’s ship or station below the chart. Put a Gunner at Guns for accuracy, a Helmsman at Helm to dodge, or a fighter with high combat at Marines.'},
     {month:2, page:'Chart', title:'Give the sailing signal', anchor:'[data-act="resolve"]',
-      text:(fleet.length ? fleet.map(u=>u.ship.name+' — '+u.stations.map(({p,role})=>p.name+' at '+role).join(', ')).join(' / ')+'. ' : 'Assign at least one officer to a ship to sail. ')+'Leadership sets command capacity. Guns suits a Gunner. Combat helps at Marines. Adjust stations below or sail for '+waters[s.target].name+'.'},
-    {month:3, page:'Fleet', title:'Read the shipwright’s return', anchor:boat?'[data-job="repair"]':'[data-job="build"]',
+      text:(chief ? chief.name+' commands. '+fleet.map(u=>u.ship.name+' — '+u.stations.map(({p,role})=>p.name+' at '+role).join(', ')).join(' / ')+'. ' : 'Assign at least one officer to a ship to sail. ')+'Leadership sets command capacity. Guns suits a Gunner. Combat helps at Marines. Adjust stations below or sail for '+waters[s.target].name+'.'},
+    {month:3, page:'Fleet', title:'Read the shipwright’s return', job:refit, ship:boat?.id, anchor:'[data-job="'+refit+'"]',
       text:boat ? boat.name+' returns to the roll with '+boat.hp+'/'+boat.max+' hull, '+boat.crew+'/'+boat.capacity+' hands and '+boat.ammo+' powder. Repair damage, rearm, or invest coin and timber in stronger guns.' : 'The slip is empty. Lay a keel to rebuild, or assign ferry and salvage work to earn the price of a cutter.'},
-    {month:3, page:'Officers', title:'Decide who earns a keepsake', anchor:'[data-act="gift"]:enabled',
-      text:(s.cargo.length ? 'In the strongbox: '+treasureTypes[s.cargo[0]][0]+'. ' : 'The strongbox is empty. ') + (sworn ? sworn.name+' has '+sworn.loyalty+' loyalty. ' : '')+'Low loyalty can mean a refused order. Gifts steady sworn officers. The captain takes no loyalty test.'},
+    {month:3, page:'Officers', title:'Decide who earns a keepsake', ...keepsake},
     {month:3, page:'Dockyard', title:'Write your own next watch', anchor:'[data-act="edit"]',
       text:'Hire for another monthly action, train an officer’s best attribute, or build up your fleet before taking the two rival seals. Your journal keeps every return. The watch is yours.'}
   ];
