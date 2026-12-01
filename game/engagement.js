@@ -10,8 +10,9 @@ function enemyFleet(s,index,defense=false) {
     const type=i===0?w.type:index===3 && i===1?'Brig':'Cutter';
     const b=hulls[type],weathered=index===0?.46:index===1?.77:index===2?.78:.92;
     const max=Math.round(b.max*weathered)+Math.min(25,Math.floor(r.power/2));
-    const strength=defense?.73:1;
-    const ship={id:-i-1,type,name:i===0?w.ship:['','Red Wick','Stern Bell'][i],max,hp:Math.ceil(max*strength),
+    const strength=defense && index!==3?.73:1;
+    const scars=i===0?Math.min(Math.round(max*.38),r.damage||0):0;
+    const ship={id:-i-1,type,name:i===0?w.ship:['','Red Wick','Stern Bell'][i],max,hp:Math.max(1,Math.ceil(max*strength)-scars),
       guns:Math.round((b.guns*weathered+Math.min(9,r.power*.13))*strength),armor:Math.max(0,b.armor-1),
       handling:b.handling,ammo:7+i,crew:Math.ceil(b.capacity*weathered*strength),capacity:b.capacity};
     const base=20+index*10+Math.min(15,Math.floor(r.power/4));
@@ -27,7 +28,7 @@ function crewShip(ship,stations) {
 const at = (unit,trait,station)=>unit.stations.find(({p,role})=>p.trait===trait && (!station || role===station || role==='Skipper'))?.p;
 const station = (unit,role)=>unit.stations.find(x=>x.role===role)?.p || unit.skipper;
 const live = side=>side.filter(u=>!u.away && u.ship.hp>0 && u.ship.crew>0);
-const impression = u=>({...u.ship,away:u.away,officer:u.skipper.name});
+const impression = u=>({...u.ship,away:u.away,officer:u.skipper.name,face:u.skipper.face});
 function expedition(s,job='raid') {
   const officers=s.people.filter(p=>!p.hurt && s.orders[p.id]?.job===job);
   const boats=s.ships.filter(b=>job==='raid' || !s.people.some(p=>s.orders[p.id]?.job==='raid' && s.orders[p.id].ship===b.id));
@@ -68,7 +69,7 @@ function fight(s,allies,index,defense=false) {
   const command=commandWatch(s,allies),{lead,overload}=command;
   const rig=defense?'passage':s.load;
   const sight=side=>Math.max(0,...side.map(u=>station(u,'Lookout').intelligence+(at(u,'Lookout','Lookout')?18:0)))+integer(s,0,28);
-  const initiative=sight(allies)+s.rivals[index].intel*13+(rig==='chase'?12:rig==='prize'?-7:0)>=sight(enemy);
+  const initiative=sight(allies)+s.rivals[index].intel*(index===2?20:13)+(rig==='chase'?12:rig==='prize'?-7:0)>=sight(enemy)+(index===2?10:0);
   const scout=best(allies,u=>station(u,'Lookout').intelligence+(at(u,'Lookout','Lookout')?18:0));
   log('sight',initiative?(scout?station(scout,'Lookout').name:'Shore watch')+' reads the sails first. Free opening volley.':enemy[0].skipper.name+' catches the weather gauge. Enemy fires first.');
   for(const u of allies) {
@@ -82,7 +83,8 @@ function fight(s,allies,index,defense=false) {
     u.ship.ammo--;
     const gunner=at(u,'Gunner','Guns'), loader=at(u,'Loader','Guns'),helm=at(v,'Helmsman','Helm');
     const loadDrag=v.ship.id>0?(rig==='prize'?-6:rig==='chase'?8:0):0;
-    const evasion=v.ship.handling+(helm?17:0)+loadDrag+(s.wind===0?v.ship.handling*.3:s.wind===1?station(v,'Helm').intelligence*.17:0);
+    const channel=index===0 && v.ship.type==='Cutter'?4:index===1 && v.stations.some(x=>x.role==='Helm')?8:0;
+    const evasion=v.ship.handling+(helm?17:0)+loadDrag+channel+(s.wind===0?v.ship.handling*.3:s.wind===1?station(v,'Helm').intelligence*.17:0);
     const trim=u.ship.id>0 && rig==='prize'?-.05:0;
     const chance=clamp(.78+(station(u,'Guns').engineering*.16+(gunner?16:0)-evasion)*.008+trim+(s.wind===2?-.08:s.wind===3?.045:0),.23,.95);
     if(roll(s)>chance) { log('miss',helm?helm.name+' swings clear of the shot.':u.ship.name+' fires wide across the wake.',u,v);return; }
@@ -96,6 +98,8 @@ function fight(s,allies,index,defense=false) {
     if(v.ship.hp===0) {
       history.wrecks.push(v.ship.id);log('sink',v.ship.name+' goes under with its guns.',u,v);
       for(const other of (v.ship.id<0?enemy:allies)) other.nerve-=14;
+    } else if(!v.ship.crew || (v.ship.hp/v.ship.max<.24 && v.nerve<46 && roll(s)<.32)) {
+      v.away=true;v.struck=true;log('surrender',v.ship.name+' lowers its colors under fire.',u,v);
     }
   };
   const volley=(side,against)=>{
@@ -111,6 +115,7 @@ function fight(s,allies,index,defense=false) {
     if(roll(s)<.37) {
       const a=at(u,'Duelist')||hand,b=at(v,'Duelist')||guard;
       duel=a.combat+(a.trait==='Duelist'?24:0)+integer(s,0,35)>b.combat+(b.trait==='Duelist'?24:0)+integer(s,0,35)?1:-1;
+      const victor=duel>0?a:b;if(victor.id>0) victor.duels=(victor.duels||0)+1;
       log('duel',(duel>0?a.name:b.name)+' wins a duel at the rail.',u,v);
       const hurt=duel>0?b:a;
       if(hurt.id>0) history.injured.push(hurt.id);
@@ -140,7 +145,10 @@ function fight(s,allies,index,defense=false) {
   history.won=live(allies).length>0 && live(enemy).length===0;
   history.capture=history.won?enemy.find(u=>u.struck && u.ship.hp>0)?.ship || null:null;
   history.lostPrizes=allies.filter(u=>u.struck && !history.won).map(u=>u.ship.id);
+  history.recouped=allies.filter(u=>u.struck && history.won).map(u=>u.ship.id);
+  history.enemyDamage=Math.max(0,history.initial.find(b=>b.id===-1).hp-enemy[0].ship.hp);
   for(const u of allies) for(const {p} of u.stations) {
+    p.sorties=(p.sorties||0)+1;
     if(history.lostPrizes.includes(u.ship.id)) history.injured.push(p.id);
     else if(!u.ship.hp) {
       if(p.id!==s.captain && roll(s)<.26) history.dead.push(p.id);

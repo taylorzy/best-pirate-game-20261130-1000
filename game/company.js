@@ -39,10 +39,12 @@ const shipNames = ['Wick Finch','Low Sunday','Copper Eel','Nightjar','Ragged Sta
 function newShip(s, type, name) {
   const {max,guns,armor,handling,capacity} = hulls[type];
   const id = ++s.serial;
-  return {id,type,name:name || shipNames[(id-1)%shipNames.length],max,hp:max,guns,armor,handling,capacity,crew:capacity,ammo:10};
+  let registered=name||shipNames[(id-1)%shipNames.length];
+  if(s.ships?.some(b=>b.name===registered)) registered+=' '+id;
+  return {id,type,name:registered,max,hp:max,guns,armor,handling,capacity,crew:capacity,ammo:10};
 }
 function officer(s,name,trait,values,face) {
-  return {id:++s.serial,name,trait,face,hurt:0,...Object.fromEntries(attributes.map((a,i)=>[a,clamp(values[i],1,99)]))};
+  return {id:++s.serial,name,trait,face,hurt:0,joined:s.month,sorties:0,duels:0,patched:0,...Object.fromEntries(attributes.map((a,i)=>[a,clamp(values[i],1,99)]))};
 }
 const given = ['Fen','Osric','Vela','Pip','Rime','Edda','Nim','Thom','Sil','Yara','Kel','Bran','Nell','Luz','Orra','Tallis'];
 const family = ['Sallow','Quill','Latch','Vane','Moss','Gale','Dove','Bramble','Coil','Penny','Knell','Tarn','Drift','Morrow'];
@@ -51,8 +53,11 @@ function recruit(s, quality) {
   values[integer(s,0,4)] += integer(s,12,22)+Math.round(quality*.19);
   values[5] = integer(s,26,68);
   let name;
-  do { name=given[integer(s,0,given.length-1)]+' '+family[integer(s,0,family.length-1)]; }
-  while (s.people.some(p=>p.name===name));
+  for(let attempt=0;attempt<12;attempt++) {
+    name=given[integer(s,0,given.length-1)]+' '+family[integer(s,0,family.length-1)];
+    if(!s.people.some(p=>p.name===name)) break;
+    if(attempt===11) name+=' of Berth '+(s.serial+1);
+  }
   return officer(s,name,Object.keys(specialties)[integer(s,0,8)],values,integer(s,0,11));
 }
 const treasureTypes = [
@@ -65,6 +70,8 @@ const waters = [
   {name:'Cinder Sound',faction:'Cinder brotherhood',chief:'Ivo Husk',ship:'Ember Wake',type:'Brig',trait:'Boarder',bearing:'ESE',coin:48,wood:22,face:9},
   {name:'The Iron Gate',faction:'Crown blockade',chief:'Admiral Wren',ship:'Crown of Nails',type:'Frigate',trait:'Fearless',bearing:'NE',coin:90,wood:40,face:11},
 ];
+const pilots=['Oona Reed','Linn Tern','Sable Rusk','Hester Loam'];
+const channels=['Shoals shelter shallow-draft cutters.','Rock teeth reward a hand on the helm.','Ash fog makes scouting especially valuable.','Open water favors a line of heavy guns.'];
 const jobs = {
   repair:['Caulk & repair',2,4], guns:['Refit guns',13,4], armor:['Reinforce hull',8,9], supply:['Muster & rearm',5,0],
   build:['Lay a keel',0,0], yard:['Expand dockyard',32,19], recruit:['Hire an officer',8,0],
@@ -74,7 +81,7 @@ const jobs = {
 const roles = ['Skipper','Lookout','Helm','Guns','Marines'];
 function campaign(seed=1731) {
   const s={seed:seed>>>0,serial:0,month:1,coin:35,wood:17,yard:1,fort:3,people:[],ships:[],cargo:[0],orders:{},
-    lead:0,target:0,load:'passage',wind:0,rivals:waters.map((_,i)=>({power:i*3,losses:0,intel:0,seized:false})),alarm:7,attacker:1,
+    lead:0,target:0,load:'passage',wind:0,rivals:waters.map((_,i)=>({power:i*3,losses:0,intel:0,damage:0,seized:false})),alarm:7,attacker:1,blockade:36,
     status:'playing',battles:[],history:[],wins:0};
   const boat=newShip(s,'Cutter','Wick Finch'); boat.hp=46;boat.crew=19;boat.ammo=7;s.ships.push(boat);
   s.people.push(officer(s,'Kit Rook','Lookout',[39,36,49,24,48,76],0),
@@ -114,7 +121,7 @@ function setOrder(s,id,order) {
 }
 function recommendRaid(s) {
   const available=s.people.filter(p=>!p.hurt);
-  const ships=s.ships.filter(b=>b.hp>0 && b.ammo>0).sort((a,b)=>b.hp*b.guns-a.hp*a.guns);
+  const ships=s.ships.filter(b=>b.hp>0 && b.ammo>0 && b.crew>0).sort((a,b)=>b.hp*b.guns-a.hp*a.guns);
   for(const p of available) if(s.orders[p.id]?.job==='raid') s.orders[p.id]={job:'defend'};
   const lead=best(available,p=>p.leadership+.15*p.loyalty);
   if(!lead || !ships.length) return;
@@ -130,5 +137,5 @@ function recommendRaid(s) {
   const support=best(remaining,p=>['Gunner','Loader','Helmsman','Boarder'].includes(p.trait)?100+p.combat:p.combat);
   if(support) setOrder(s,support.id,{job:'raid',ship:ships[0].id,role:support.trait==='Helmsman'?'Helm':['Gunner','Loader'].includes(support.trait)?'Guns':'Marines'});
 }
-globalThis.WickCompany=Object.freeze({attributes,clamp,sum,best,roll,integer,specialties,hulls,fittingLimits,loads,newShip,officer,recruit,treasureTypes,waters,jobs,roles,campaign,commandLimit,engineering,hireChance,readyForGate,gift,orderCost,setOrder,recommendRaid});
+globalThis.WickCompany=Object.freeze({attributes,clamp,sum,best,roll,integer,specialties,hulls,fittingLimits,loads,newShip,officer,recruit,treasureTypes,waters,pilots,channels,jobs,roles,campaign,commandLimit,engineering,hireChance,readyForGate,gift,orderCost,setOrder,recommendRaid});
 }

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import {pathToFileURL} from 'node:url';
 import {attributes,best,campaign,commandLimit,fittingLimits,gift,recommendRaid,setOrder} from '../game/company.mjs';
 import {expedition,fight} from '../game/engagement.mjs';
 import {endMonth} from '../game/month.mjs';
 
 const policies=['balanced','aggressive','recruitment','training','upgrades','overextended','no repairs','no gifts'];
-function plan(s,policy) {
+export function plan(s,policy) {
   const officers=s.people.filter(p=>!p.hurt),ships=s.ships.slice().sort((a,b)=>b.guns-a.guns);
   const booked=new Set();let gold=s.coin,wood=s.wood;
   function use(job,score,extra={},cost=[0,0]) {
@@ -96,13 +97,15 @@ function isolatedChecks() {
   assert(oneHit>30 && dryHits===0);
   return {deterministic:true,exclusiveAppointments:true,injuryLock:true,oneHullSinkings:oneHit,dryCannonHits:dryHits};
 }
-const samples=Number(process.argv[2]||80);
-const report={checks:isolatedChecks(),seeds:samples,monthLimit:48,policies:{}};
-for(const policy of policies) {
-  const rows=Array.from({length:samples},(_,i)=>run(647+i*7907,policy));
-  const wins=rows.filter(row=>row.status==='victory');
-  const mean=(key,set=rows)=>+(set.reduce((n,row)=>n+row[key],0)/(set.length||1)).toFixed(2);
-  report.policies[policy]={wins:wins.length,losses:rows.filter(r=>r.status==='defeat').length,unfinished:rows.filter(r=>r.status==='playing').length,
-    meanWinningMonths:mean('months',wins),meanShipsLost:mean('sunk'),meanRefusals:mean('refused'),meanRetreats:mean('routs'),meanPeakFleet:mean('peak')};
+if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
+  const samples=Number(process.argv[2]||80);
+  const report={checks:isolatedChecks(),seeds:samples,monthLimit:36,policies:{}};
+  for(const policy of policies) {
+    const rows=Array.from({length:samples},(_,i)=>run(647+i*7907,policy));
+    const wins=rows.filter(row=>row.status==='victory');
+    const mean=(key,set=rows)=>+(set.reduce((n,row)=>n+row[key],0)/(set.length||1)).toFixed(2);
+    report.policies[policy]={wins:wins.length,losses:rows.filter(r=>r.status==='defeat').length,unfinished:rows.filter(r=>r.status==='playing').length,
+      meanWinningMonths:mean('months',wins),meanShipsLost:mean('sunk'),meanRefusals:mean('refused'),meanRetreats:mean('routs'),meanPeakFleet:mean('peak')};
+  }
+  console.log(JSON.stringify(report,null,2));
 }
-console.log(JSON.stringify(report,null,2));

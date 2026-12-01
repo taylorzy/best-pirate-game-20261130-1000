@@ -45,7 +45,22 @@ async function inspect(browser,address,captureDir,offline) {
     await page.locator('#water').selectOption('0');await act('muster');
     const crew=await state();assert(Object.values(crew.orders).filter(o=>o.job==='raid').length>=2);
     await page.locator('#load').selectOption('chase');await snap('3-lantern-chart');
-    await act('resolve');await page.locator('.battlevisual').waitFor();await act('pause');
+    await act('resolve');await page.locator('.battlevisual').waitFor();
+    await page.waitForFunction(()=>{const trail=document.querySelector('.shot-trail');return trail && Number(trail.getAttribute('stroke-dashoffset'))>.72;});
+    const pose=()=>page.evaluate(()=>({signal:document.querySelector('.battlevisual .figtag').textContent,
+      projectile:document.querySelector('.cannonball')?.getAttribute('transform'),hull:document.querySelector('.moving-hull')?.getAttribute('transform')}));
+    const early=await pose();
+    const imageA=await page.locator('.battlevisual').screenshot({type:'jpeg',quality:74});
+    await page.waitForFunction(()=>{const trail=document.querySelector('.shot-trail');return trail && Number(trail.getAttribute('stroke-dashoffset'))<.4;});
+    const late=await pose();
+    const imageB=await page.locator('.battlevisual').screenshot({type:'jpeg',quality:74});
+    assert.equal(early.signal,late.signal);assert.notEqual(early.projectile,late.projectile);assert.notEqual(early.hull,late.hull);assert(!imageA.equals(imageB));
+    if(captureDir) {
+      const frames=path.join(captureDir,'motion-evidence');mkdirSync(frames,{recursive:true});
+      require('node:fs').writeFileSync(path.join(frames,'early.jpg'),imageA);
+      require('node:fs').writeFileSync(path.join(frames,'late.jpg'),imageB);
+    }
+    await act('pause');
     for(let index=0;index<50;index++) {
       const label=await page.locator('.battlevisual .figtag').innerText();
       if(label.toLowerCase().includes('broadside')) break;
@@ -64,7 +79,7 @@ async function inspect(browser,address,captureDir,offline) {
     const external=requests.filter(u=>!u.startsWith('file:') && !u.startsWith('http://127.0.0.1:') && !u.startsWith('data:'));
     assert.deepEqual(external,[]);
     if(offline) assert(!requests.some(u=>u.startsWith('http')));
-    return {address,offline,month:3,controls:'orders revised, gift allocated, shipyard inspected, expedition mustered, battle replayed, save reloaded, mobile order dialog opened',requests:requests.length,external,errors,failures,saved};
+    return {address,offline,month:3,controls:'orders revised, gift allocated, shipyard inspected, expedition mustered, battle replayed, save reloaded, mobile order dialog opened',sameSignalMotion:{early,late,distinctRenders:true},requests:requests.length,external,errors,failures,saved};
   } finally {await context.close();}
 }
 async function main() {

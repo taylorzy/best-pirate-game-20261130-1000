@@ -1,5 +1,5 @@
 {
-const {attributes,clamp,engineering,fittingLimits,hulls,hireChance,integer,newShip,orderCost,readyForGate,recruit,roll,treasureTypes,waters}=globalThis.WickCompany;
+const {attributes,clamp,engineering,fittingLimits,hulls,hireChance,integer,newShip,orderCost,pilots,readyForGate,recruit,roll,treasureTypes,waters}=globalThis.WickCompany;
 const {expedition,fight}=globalThis.WickEngagement;
 
 function fund(s,cost) {
@@ -8,6 +8,7 @@ function fund(s,cost) {
 }
 function recover(s,battle,lines) {
   for(const id of battle.lostPrizes) lines.push(s.ships.find(b=>b.id===id).name+' was taken as a prize. Its officers escaped ashore and need a month to recover.');
+  for(const id of battle.recouped) lines.push('The fleet retook '+s.ships.find(b=>b.id===id).name+' after its crew struck colors.');
   s.ships=s.ships.filter(b=>b.hp>0 && !battle.lostPrizes.includes(b.id));
   for(const id of new Set(battle.injured)) {
     const p=s.people.find(x=>x.id===id);
@@ -26,7 +27,12 @@ function raid(s,lines) {
   if(!fund(s,[toll,0])) {lines.push('The fleet could not buy provisions for departure.');return;}
   const i=s.target,r=s.rivals[i],w=waters[i],battle=fight(s,fleet,i);
   s.battles.push(battle);recover(s,battle,lines);
-  if(!battle.won) {lines.push('Repulsed at '+w.name+'. Surviving ships return with their damage.');return;}
+  if(!battle.won) {
+    r.damage=(r.damage||0)+battle.enemyDamage;
+    lines.push('Repulsed at '+w.name+'. Surviving ships return with their damage.');
+    if(battle.enemyDamage>4) lines.push(w.ship+' is limping home. Strike again before the dock crews finish repairs.');
+    return;
+  }
   s.wins++;
   const factor=Math.max(.32,1-r.losses*.14)*(s.load==='prize'?1.3:s.load==='chase'?.8:1);
   const coin=Math.round(w.coin*factor)+integer(s,0,6),wood=Math.round(w.wood*factor);
@@ -42,7 +48,7 @@ function raid(s,lines) {
   }
   if((i===1 || i===2) && !r.seized) {
     r.seized=true;lines.push('Took the '+w.faction+' seal. Their pilot offers a berth.');
-    const pilot=recruit(s,60+i*10);pilot.loyalty=36;pilot.trait=i===1?'Duelist':'Fearless';
+    const pilot=recruit(s,60+i*10);pilot.name=pilots[i];pilot.loyalty=36;pilot.trait=i===1?'Duelist':'Fearless';
     s.people.push(pilot);lines.push(pilot.name+' signs on from the captured convoy.');
   }
   if(i===3) {s.status='victory';lines.push('The Crown blockade breaks. Every lamp along Wickwater burns free.');}
@@ -61,7 +67,7 @@ function domestic(s,p,o,lines) {
   if(!fund(s,orderCost(s,o))) return tell('Stores ran short. Order deferred.');
   switch(o.job) {
     case 'repair': {
-      const amount=Math.min(b.max-b.hp,12+Math.round(eng*.45));b.hp+=amount;
+      const amount=Math.min(b.max-b.hp,12+Math.round(eng*.45));b.hp+=amount;p.patched=(p.patched||0)+amount;
       tell('Patched '+b.name+' for +'+amount+' hull.');break;
     }
     case 'guns': {const n=Math.min(limit.guns-b.guns,3+Math.floor(eng/17));b.guns+=n;tell(b.name+' gains '+n+' gun power.');break;}
@@ -94,10 +100,16 @@ function domestic(s,p,o,lines) {
   if(['repair','armor','guns','build','yard'].includes(o.job) && roll(s)<.45) p.engineering=Math.min(99,p.engineering+1);
 }
 function defendPort(s,lines) {
-  const guards=expedition(s,'defend'),index=s.attacker;
+  const final=s.month===(s.blockade||36),guards=expedition(s,'defend'),index=final?3:s.attacker;
   let held=false;
   if(guards.length) {
     const battle=fight(s,guards,index,true);s.battles.push(battle);recover(s,battle,lines);held=battle.won;
+  }
+  if(final) {
+    s.status=held?'victory':'defeat';
+    if(!held) s.fort=0;
+    lines.push(held?'The harbor watch broke the Crown’s final blockade. Wickwater remains a free port.':'The Crown laid its blockships across the channel. The free port fell.');
+    return;
   }
   if(held) {s.coin+=14;lines.push('The guard drove off the attack. Salvage +14 coin.');}
   else {
@@ -105,8 +117,8 @@ function defendPort(s,lines) {
     lines.push('The raiders burned the stores. Harbor integrity −'+damage+'; 27% coin and 20% timber lost.');
     if(s.fort<=0) {s.status='defeat';lines.push('The harbor chain parts. Wickwater has fallen.');}
   }
-  s.alarm=s.month+Math.max(4,7-Math.floor(s.month/9));
-  s.attacker=s.attacker===1?2:1;
+  s.alarm=Math.min(s.blockade||36,s.month+Math.max(4,7-Math.floor(s.month/9)));
+  s.attacker=s.alarm===(s.blockade||36)?3:s.attacker===1?2:1;
 }
 function endMonth(s) {
   if(s.status!=='playing') return;
@@ -125,6 +137,7 @@ function endMonth(s) {
     if(!s.orders[p.id]) s.orders[p.id]=o;
     if(o.job!=='raid') domestic(s,p,o,lines);
   }
+  const shoreCount=lines.length;
   raid(s,lines);
   if(s.status==='playing' && s.month===s.alarm) defendPort(s,lines);
   const income=8+3*s.yard,upkeep=s.people.length+Math.max(0,s.ships.length-1)*2;
@@ -138,16 +151,21 @@ function endMonth(s) {
     if(p.id!==s.captain && s.month%3===0) p.loyalty=Math.max(5,p.loyalty-2);
   }
   for(const [i,r] of s.rivals.entries()) {
+    const old=r.power,repairs=3+i;
     r.power+=integer(s,0,i+1);r.intel=Math.max(0,r.intel-1);
+    r.damage=Math.max(0,(r.damage||0)-repairs);
+    if(i===1 && old<=24 && r.power>24) lines.push('Mara Vetch bought an armed escort. Two sail now patrol Gull Narrows.');
+    else if(r.intel && Math.floor(old/8)!==Math.floor(r.power/8)) lines.push('Your pilot reports fresh guns aboard '+waters[i].ship+'.');
   }
   const progress=s.rivals[2].power;
   lines.push('Cinder patrol strength '+progress+'. '+waters[s.attacker].faction+' sails on Wickwater in month '+s.alarm+'.');
+  const fleetStart=lines.length;
   for(const [id,b] of oldShips) {
     const next=s.ships.find(x=>x.id===id);
     if(!next || next.hp!==b.hp || next.ammo!==b.ammo || next.crew!==b.crew)
       lines.push(b.name+' · '+(next?'hull '+b.hp+' → '+next.hp+', powder '+b.ammo+' → '+next.ammo+', hands '+b.crew+' → '+next.crew:'lost with all fittings.'));
   }
-  const report={month:s.month,lines,coin:s.coin-start.coin,wood:s.wood-start.wood,income,upkeep};
+  const report={month:s.month,lines,shoreCount,fleetStart,coin:s.coin-start.coin,wood:s.wood-start.wood,income,upkeep};
   s.history.unshift(report);s.history=s.history.slice(0,36);
   s.month++;s.wind=integer(s,0,3);
   const boat=s.ships[0];
