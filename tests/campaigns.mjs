@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {attributes,best,campaign,commandLimit,gift,newShip,officer,recommendRaid,setOrder} from '../game/company.mjs';
-import {enemyFleet,expedition,fight} from '../game/engagement.mjs';
+import {attributes,best,campaign,commandLimit,fittingLimits,gift,recommendRaid,setOrder} from '../game/company.mjs';
+import {expedition,fight} from '../game/engagement.mjs';
 import {endMonth} from '../game/month.mjs';
 
 const policies=['balanced','aggressive','recruitment','training','upgrades','overextended','no repairs','no gifts'];
@@ -18,7 +18,7 @@ function plan(s,policy) {
   const target=s.rivals[1].seized?(s.rivals[2].seized?3:2):1;
   const threatened=s.month===s.alarm;
   const early=policy==='training' && s.month<=4;
-  const size=policy==='overextended'?5:policy==='upgrades'?2:3;
+  const size=policy==='overextended'?5:policy==='upgrades' && s.yard<3?2:3;
   const wantCrew=policy==='recruitment'?9:policy==='aggressive'?4:6;
   const healthy=ships.filter(b=>b.hp/b.max>.53 && b.ammo>=3);
   const strength=healthy.reduce((n,b)=>n+b.guns*Math.sqrt(b.hp/76),0);
@@ -40,15 +40,18 @@ function plan(s,policy) {
     if(b.ammo<6 || b.crew<b.capacity*.6) use('supply',p=>p.charisma,{ship:b.id},[5,0]);
   }
   if(s.yard===1 && (ships.length || gold>62)) use('yard',byEng,{},[32,19]);
+  if(s.yard===2 && ships.length>=2 && gold>70) use('yard',byEng,{},[32,19]);
   if(ships.length<size) {
-    const type=s.yard>1 && policy!=='overextended'?'Brig':'Cutter';
-    use('build',byEng,{type},type==='Brig'?[49,29]:[30,19]);
+    const type=s.yard===3 && policy!=='overextended'?'Frigate':s.yard>1 && policy!=='overextended'?'Brig':'Cutter';
+    use('build',byEng,{type},type==='Frigate'?[76,43]:type==='Brig'?[49,29]:[30,19]);
   }
   if(s.people.length<wantCrew && policy!=='recruitment' && (!early || s.month%2===0)) use('recruit',p=>p.charisma,{},[8,0]);
   if(policy==='overextended' && s.yard===2 && ships.length>=3) use('yard',byEng,{},[32,19]);
   if(ships.length && (ships.length>=2 || policy==='upgrades' || gold>60)) {
-    use('guns',byEng,{ship:ships[0].id},[13,4]);
-    if(policy==='upgrades' || s.month%3===0) use('armor',byEng,{ship:ships[0].id},[8,9]);
+    const gunDeck=ships.find(b=>b.guns<fittingLimits(s,b).guns);
+    const hull=ships.find(b=>b.max<fittingLimits(s,b).max);
+    if(gunDeck) use('guns',byEng,{ship:gunDeck.id},[13,4]);
+    if(hull && (policy==='upgrades' || s.month%3===0)) use('armor',byEng,{ship:hull.id},[8,9]);
   }
   if(policy!=='overextended' && ships.length>=2 && best(officers,p=>p.leadership)?.leadership<61 && s.month%2===0)
     use('train',p=>p.leadership,{attr:'leadership'},[2,0]);

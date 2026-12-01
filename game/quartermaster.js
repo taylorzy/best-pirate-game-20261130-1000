@@ -1,0 +1,297 @@
+{
+const {attributes,best,campaign,commandLimit,engineering,fittingLimits,gift,hireChance,hulls,jobs,loads,orderCost,readyForGate,recommendRaid,roles,setOrder,specialties,treasureTypes,waters}=globalThis.WickCompany;
+const {enemyFleet,expedition,prospects,winds,windAdvice}=globalThis.WickEngagement;
+const {endMonth}=globalThis.WickMonth;
+const {battlePlate,chartPlate,dockyardPlate,portrait,vessel}=globalThis.WickWoodcuts;
+
+const $=q=>document.querySelector(q);
+const slot='wickwater.freeport.1';
+let s;
+try {const saved=JSON.parse(localStorage.getItem(slot));if(saved?.version===1 && saved.company?.people?.length) s=saved.company;} catch {}
+if(!s) {
+  const requested=new URLSearchParams(location.search).get('seed');
+  s=campaign(requested && /^\d{1,10}$/.test(requested)?Number(requested):crypto.getRandomValues(new Uint32Array(1))[0]);
+}
+let page='Dockyard',who=s.captain,shipId=s.ships[0]?.id,issue=0,reportIndex=0;
+let edit=null,editId=0,replay=null,frame=0,segment=0,speed=1,paused=false,raf=0,toastTimer=0,previousTime=0;
+const tabs=['Dockyard','Officers','Fleet','Chart','Journal'];
+const icons={
+  Dockyard:'M3 19h18M5 17V8l5-4 5 4v9M8 17v-5h4v5M15 10l4-3v10',
+  Officers:'M9 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21v-3q0-5 7-5t7 5v3M15 5q5 0 5 4t-4 4m2 2q4 1 4 6',
+  Fleet:'M3 15q8 4 18-1l-4 6H7zM11 15V2l-7 10h6m3-10 7 9h-7',
+  Chart:'M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15',
+  Journal:'M5 3h14v18H5zM3 7h4m-4 5h4m-4 5h4m4-10h5m-5 4h5',
+  coin:'M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0Zm4 0 4-5 4 5-4 5z',
+  wood:'M2 14l12-9 6 3-12 9zM2 14v4l6 3 12-9V8M8 17v4',
+  flag:'M5 22V3q4-3 8 0t7-1v10q-4 3-8 0t-7 0',
+  wind:'M2 9h13q6 0 6-4t-6-1M3 13h9q5 0 5 4t-5 1M3 17h4',
+  chain:'M4 15l4-4q3-2 5 0m-3 4-3 3q-4 3-6-1m10-3 4-4q3-3 5 0m-8-2 3-3q4-3 7 1',
+  lamp:'M5 20h14M8 18l1-11h6l1 11zM8 6l4-4 4 4zM12 10v4',
+};
+const icon=name=>'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="'+(icons[name]||icons.flag)+'"/></svg>';
+const seal='<svg class="seal" viewBox="0 0 48 54" aria-hidden="true"><path d="M3 3h42v27q-2 14-21 22Q5 44 3 30z" fill="none" stroke="#d9b77f" stroke-width="1.8"/><path d="M9 8h30v22q-1 10-15 16Q10 39 9 30z" fill="#2c514f"/><path d="M16 37h17l-4-20H20z" fill="#f4dfb1"/><path d="m19 28 11-4 1 5-13 4z" fill="#b25c3e"/><path d="M17 17h15l-8-8z" fill="#e4b870"/><path d="M21 18h6v6h-6z" fill="#dca953"/><path d="M7 38q8-3 16 2t17-2" fill="none" stroke="#e5bc7c" stroke-width="2"/></svg>';
+const cap=t=>t[0].toUpperCase()+t.slice(1);
+const signed=n=>n>=0?'+'+n:String(n);
+const btn=(act,label,cls='button',extra='')=>'<button class="'+cls+'" data-act="'+act+'" '+extra+'>'+label+'</button>';
+const opts=(entries,current)=>entries.map(([value,label])=>'<option value="'+value+'" '+(String(value)===String(current)?'selected':'')+'>'+label+'</option>').join('');
+const field=(id,label,choices,value)=>'<label class="field"><strong>'+label+'</strong><select id="'+id+'">'+opts(choices,value)+'</select></label>';
+const meter=(n,max)=>'<span class="meter"><i class="'+(n/max<.45?'lowbar':'')+'" style="width:'+Math.max(0,Math.min(100,n/max*100))+'%"></i></span>';
+const stat=(label,value,n,max)=>'<div class="stat"><em>'+label+'</em><strong>'+value+'</strong>'+(max?meter(n,max):'')+'</div>';
+const note=(t,warn=false)=>'<div class="note '+(warn?'warn':'')+'">'+t+'</div>';
+const boatName=id=>s.ships.find(b=>b.id===id)?.name || 'first berth';
+function save() {try {localStorage.setItem(slot,JSON.stringify({version:1,company:s}));} catch {toast('Browser storage unavailable. Keep this tab open.');}}
+function toast(txt) {clearTimeout(toastTimer);$('#toast').textContent=txt;toastTimer=setTimeout(()=>$('#toast').textContent='',2600);}
+function header() {
+  $('#masthead').innerHTML='<div class="wrap mast"><button class="brand" data-page="Dockyard">'+seal+'<span><b>WICKWATER</b><small>THE LAST FREE PORT</small></span></button><div class="purse">'+
+    '<span class="resource">'+icon('coin')+'<b>'+s.coin+'</b><span>coin</span></span><span class="resource">'+icon('wood')+'<b>'+s.wood+'</b><span>timber</span></span>'+
+    '<div class="monthTools"><strong>Month '+String(s.month).padStart(2,'0')+'</strong>'+btn('resolve','End month &nbsp; →','primary',s.status!=='playing' || page==='Battle'?'disabled':'')+'</div></div></div>';
+  $('#navigation').innerHTML='<div class="wrap navin"><div class="tabs">'+tabs.map((t,i)=>'<button title="'+(i+1)+' · '+t+'" data-page="'+t+'" class="tab '+(page===t?'active':'')+'" '+(page===t?'aria-current="page"':'')+'>'+icon(t)+t+'</button>').join('')+'</div>'+btn('guide','Field guide','quiet')+'</div>';
+}
+function head(k,title,intro,detail='') {
+  return '<div class="pagehead"><div><div class="kicker">'+k+'</div><h1>'+title+'</h1><p>'+intro+'</p></div><div class="headnote">'+detail+'</div></div>';
+}
+const cardHead=(tag,title,desc='')=>'<div class="panelhead"><span class="tag">'+tag+'</span><h2>'+title+'</h2>'+(desc?'<p>'+desc+'</p>':'')+'</div>';
+const figure=(art,tag,k,title,side)=>'<figure class="card"><div class="visual">'+art+'<span class="figtag">'+tag+'</span></div><figcaption class="figurefoot"><div><div class="subtle">'+k+'</div><h3>'+title+'</h3></div><div>'+side+'</div></figcaption></figure>';
+const face=p=>'<div class="face">'+portrait(p.face)+'</div>';
+function orderText(p) {
+  const o=s.orders[p.id]||{job:'defend'};
+  if(p.hurt) return 'Infirmary · returns next month';
+  if(o.job==='raid') return (o.role||'Skipper')+' · '+boatName(o.ship);
+  if(o.job==='train') return 'Train '+(o.attr||'leadership');
+  if(o.job==='build') return 'Build '+(o.type||'Cutter');
+  if(o.job==='recon') return 'Scout '+waters[o.target??s.target].name;
+  return jobs[o.job]?.[0] || 'Stand guard';
+}
+function roster(action,selected=0) {
+  return '<div class="roster">'+s.people.map(p=>'<button class="person '+(p.id===selected?'selected':'')+'" data-act="'+action+'" data-id="'+p.id+'">'+face(p)+'<span><strong>'+p.name+'</strong><small>'+p.trait+(p.id===s.captain?' · Captain':'')+'</small><span class="orderlabel">'+orderText(p)+'</span></span><span class="arrow">›</span></button>').join('')+'</div>';
+}
+function costs() {
+  const total=[0,0];
+  for(const p of s.people.filter(p=>!p.hurt)) {
+    const c=orderCost(s,s.orders[p.id]||{job:'defend'});total[0]+=c[0];total[1]+=c[1];
+  }
+  total[0]+=expedition(s).length*2;return total;
+}
+const brief=(page,ico,title,body)=>'<button class="brief" data-page="'+page+'"><span class="rowicon">'+icon(ico)+'</span><span><b>'+title+'</b><small>'+body+'</small></span></button>';
+function dockyard() {
+  const c=costs(),diff=s.alarm-s.month;
+  return head('The Lantern Sea  /  Home waters','Lantern Dockyard',s.month===1?'A stolen cutter. Three names on the roll. Give each officer one order before the tide turns.':'One order per officer. Review your watch, then turn the month.', 'Wickwater Sound<br>27° 14′ N · 66° 08′ W')+
+    '<div class="columns"><div>'+figure(dockyardPlate(s),'Home port  /  Western anchorage','Dockyard tier '+['','I','II','III'][s.yard]+'  ·  '+s.ships.length+' ships berthed',['','The abandoned slip','The working harbor','The free port'][s.yard],'<p>Harbor integrity<br><b>'+Math.max(0,s.fort)+' / 5</b></p>')+'</div>'+
+    '<section class="card">'+cardHead('Officer assignments','The monthly watch','Select an officer to change their order.')+roster('edit')+
+    '<div class="panelbase"><div class="pairline"><b>Orders budget</b><span>'+c[0]+' coin · '+c[1]+' timber</span></div>'+
+    (c[0]>s.coin || c[1]>s.wood?'<b class="low">Some orders exceed the stores.</b>':'')+
+    '<div class="flow">'+btn('shore','Suggest shore work','tiny')+(s.lastOrders?btn('repeat','Repeat last month','tiny'):'')+'</div></div></section></div>'+
+    '<div class="sectionline"><h2>Harbor dispatches</h2><span class="smallcap">Month '+s.month+'</span></div><div class="briefs">'+
+    brief('Chart','flag','Break the blockade',[s.rivals[1],s.rivals[2]].filter(r=>r.seized).length+' / 2 rival seals · then face the Crown')+
+    brief('Chart','wind',winds[s.wind],'Sound the channels and plan an expedition.')+
+    brief('Fleet','chain',diff===0?'Raiders at the chain':'Raiders in '+diff+' month'+(diff===1?'':'s'),waters[s.attacker].faction+' · guard a ship in month '+s.alarm)+'</div>';
+}
+function officers() {
+  const p=s.people.find(x=>x.id===who)||s.people[0];
+  return head('Company roll  /  Personnel','The officers’ mess','Read the people behind the orders. A gift can keep a valuable hand aboard.')+'<div class="columns"><section class="card"><div class="officerhero"><div class="bigface">'+portrait(p.face)+'</div><div><span class="tag">'+(p.id===s.captain?'Company captain':'Sworn officer')+'</span><h2>'+p.name+'</h2><p>'+p.trait+' · '+specialties[p.trait]+'</p></div></div><div class="detail"><div class="grid3">'+attributes.map(a=>stat(cap(a),p[a],p[a],99)).join('')+'</div><div class="endbar"><span class="orderlabel">'+orderText(p)+'</span>'+btn('edit','Change order','button','data-id="'+p.id+'"')+'</div></div><div class="detail"><span class="tag">Company strongbox</span><h3>Treasure &amp; keepsakes</h3>'+
+    (s.cargo.length?s.cargo.map((item,i)=>{const [name,a,v]=treasureTypes[item];return '<div class="inventory"><span><b>'+name+'</b><small>+'+v+' '+a+' · +'+(a==='loyalty'?5:10)+' loyalty</small></span>'+btn('gift','Give to '+p.name.split(' ')[0],'tiny','data-id="'+p.id+'" data-index="'+i+'"')+'</div>';}).join(''):'<p>Successful raids bring home gifts and instruments.</p>')+'</div></section><section class="card">'+cardHead('Signed articles','Company roll',s.people.length+' named officers · each supplies one monthly action.')+roster('person',p.id)+'</section></div>';
+}
+function fleet() {
+  const b=s.ships.find(x=>x.id===shipId)||s.ships[0];
+  const shipArt=type=>'<svg viewBox="-114 -139 251 187" aria-hidden="true">'+vessel(type,false,true)+'</svg>';
+  const detail=b?'<div class="shipgallery">'+shipArt(b.type)+'</div><div class="figurefoot"><div><div class="subtle">'+b.type+' · registered at Wickwater</div><h3>'+b.name+'</h3></div><p>'+b.crew+' / '+b.capacity+' hands</p></div><div class="detail"><div class="grid3">'+
+    stat('Current hull',b.hp+' / '+b.max,b.hp,b.max)+stat('Gun fittings',b.guns+' / '+fittingLimits(s,b).guns)+stat('Armor fittings',b.armor+' / '+fittingLimits(s,b).armor)+stat('Powder',b.ammo+' / 14',b.ammo,14)+stat('Crew',b.crew+' / '+b.capacity,b.crew,b.capacity)+stat('Handling',b.handling)+'</div><div class="flow">'+['repair','guns','armor','supply'].map(j=>btn('shipJob',jobs[j][0],'tiny','data-job="'+j+'" data-id="'+b.id+'"')).join('')+'</div></div>':'<div class="detail"><h2>The slip is empty</h2><p>Commission a cutter for 30 coin and 19 timber. Ferry work and salvage refill the stores.</p></div>';
+  return head('Ship register  /  Marine works','The fleet register','Inspect the hull that will take the hit, the guns that will answer, and the hands to serve them.')+'<div class="columns"><section class="card">'+detail+'</section><section class="card">'+cardHead('Harbor master','Occupied berths',s.ships.length+' of '+(s.yard+2)+' berths · tier '+s.yard+' yard')+
+    s.ships.map(b=>'<button class="itemrow '+(shipId===b.id?'selected':'')+'" data-act="boat" data-id="'+b.id+'"><span class="inline"><span class="rowthumb">'+shipArt(b.type)+'</span><span><strong>'+b.name+'</strong><small>'+b.type+' · '+b.hp+'/'+b.max+' hull</small></span></span><span class="arrow">›</span></button>').join('')+
+    '<div class="detail"><h3>Shipwright’s orders</h3><p>A launch takes one officer’s month. Better engineering delivers a sounder hull.</p><div class="flow">'+btn('shipJob','Commission ship','button','data-job="build"')+btn('shipJob','Expand yard','tiny','data-job="yard"')+'</div></div></section></div>';
+}
+function chart() {
+  const i=s.target,w=waters[i],r=s.rivals[i],foes=enemyFleet(s,i),assigned=expedition(s),crew=assigned.flatMap(u=>u.stations.map(x=>x.p));
+  const chief=crew.find(x=>x.id===s.lead)||best(crew,x=>x.leadership);
+  const preview=assigned.length?assigned.map(u=>u.ship.name+' · '+u.skipper.name).join(' / '):'Select a watch to put ships under sail.';
+  return head('Pilot book  /  Expedition planning','The lantern chart','Choose a water, muster ships and officers, then end the month to sail.',winds[s.wind]+'<br>'+s.rivals.filter(r=>r.seized).length+' of 2 rival seals')+
+    '<div class="columns"><div>'+figure(chartPlate(s),'Pilot chart  /  Wickwater approaches','Selected passage  ·  '+w.bearing,w.name,'<p>'+foes.length+' enemy sail'+(foes.length>1?'s':'')+'<br>'+prospects(s,i)+'</p>')+
+    '<div class="detail card"><div class="pairline"><div><span class="tag">Expedition orders</span><h3>'+assigned.length+' ship'+(assigned.length===1?'':'s')+' on the sailing list</h3></div>'+btn('muster','Muster a watch','button')+'</div><p>'+preview+'</p>'+
+    (crew.length?field('commander','Fleet commander · safe command '+commandLimit(chief)+' ship(s)',crew.map(p=>[p.id,p.name]),chief.id):'')+
+    (chief && assigned.length>commandLimit(chief)?note('Over command capacity. Ships may refuse the signal or abandon formation.',true):'')+
+    '<div class="flow">'+s.people.filter(p=>!p.hurt).map(p=>btn('raidOrder',p.name.split(' ')[0]+' · '+(s.orders[p.id]?.job==='raid'?s.orders[p.id].role:'ashore'),'tiny','data-id="'+p.id+'"')).join('')+'</div>'+field('load','Expedition trim',Object.entries(loads),s.load||'passage')+'</div></div>'+
+    '<section class="card">'+cardHead('Intelligence office','Sailing orders')+'<div class="detail">'+field('water','Target waters',waters.map((w,j)=>[j,w.name+(s.rivals[j].seized?' · seal taken':'')]),i)+
+    '<div class="inline">'+face({face:w.face})+'<div><h3>'+w.chief+'</h3><p>'+w.faction+' · '+w.trait+'</p></div></div></div><div class="detail"><span class="tag">Enemy disposition · intel '+r.intel+'/5</span>'+
+    foes.map(u=>'<div class="inventory"><span><b>'+u.ship.name+'</b><small>'+u.ship.type+' · '+(r.intel?u.ship.hp+' hull / '+u.ship.guns+' gun power':'roughly '+Math.round(u.ship.hp/10)*10+' hull')+'</small></span></div>').join('')+
+    '<p>Prize estimate <b>'+Math.round(w.coin*Math.max(.32,1-r.losses*.14))+' coin</b> and timber. '+(i===0?'Repeated raids thin the cargo.':i===3?'Victory breaks the blockade.':'First victory yields a seal and a pilot.')+'</p>'+
+    note(i===3 && !readyForGate(s)?'The Iron Gate opens after you take the Gull and Cinder seals.':prospects(s,i)+' · '+windAdvice[s.wind],i===3 && !readyForGate(s))+'</div></section></div>';
+}
+function journal() {
+  const r=s.history[reportIndex]||s.history[0];
+  return head('Company papers  /  Monthly record','The ship’s journal','Orders, gains, losses and sightings, in the order they reached the harbor.')+'<div class="columns"><section class="card">'+cardHead('Harbor chronicle',r?'Month '+r.month+' dispatch':'The first page')+
+    (r?'<div class="detail"><div class="grid3">'+stat('Net coin',signed(r.coin))+stat('Net timber',signed(r.wood))+stat('Upkeep',r.upkeep+' coin')+'</div><ul class="reportlist">'+r.lines.map(l=>'<li>'+l+'</li>').join('')+'</ul></div>':'<div class="detail"><p>The ink is still wet on the stolen cutter’s articles. End the first month to record your watch.</p></div>')+'</section><section class="card">'+cardHead('Archive','Month by month')+'<div class="ledger">'+s.history.map((r,i)=>'<button data-act="report" data-index="'+i+'" class="itemrow '+(i===reportIndex?'selected':'')+'"><strong>Month '+r.month+'</strong><small>'+signed(r.coin)+' coin · '+signed(r.wood)+' timber</small></button>').join('')+'</div><div class="detail">'+
+    (s.battles.length?s.battles.map((b,i)=>btn('replay','Replay '+(b.defense?'harbor defense':b.name),'button','data-index="'+i+'"')).join(''):'<p>Battle replays appear here after a month at sea.</p>')+'</div></section></div>';
+}
+const battleNames={sight:'First sight',retreat:'Breakaway',hit:'Broadside',miss:'Wide shot',dry:'Empty magazine',board:'Boarding action',sink:'Ship lost',surrender:'Colors struck',duel:'Duel at the rail',end:'Action concluded'};
+function battleView() {
+  const b=replay,e=b.events[frame];
+  const player=b.initial.find(u=>u.id>0),enemy=b.initial.find(u=>u.id<0);
+  const side=(u)=>{const live=e.units.find(x=>x.id===u.id);return '<div class="detail"><div class="pairline"><div><span class="tag">'+(u.id>0?'Free company':'Enemy sail')+'</span><h3>'+u.name+'</h3></div><span class="smallcap">'+u.type+'</span></div><p>'+u.officer+' · '+(live.away?'left formation':live.hp?'engaged':'sunk')+'</p>'+meter(live.hp,u.max)+'<p>'+live.hp+' / '+u.max+' hull · '+live.ammo+' powder · '+live.crew+' hands</p></div>';};
+  return head('Action at sea  /  Month '+b.month,b.defense?'Battle for Wickwater':b.name,'From the signal log of the '+(player?.name||'harbor watch')+'.',winds[b.wind]+'<br>Automatic engagement')+
+    '<div class="columns"><section class="card"><div class="visual battlevisual">'+battlePlate(b,e,.76)+'<span class="figtag">Signal '+(frame+1)+' / '+b.events.length+' · '+battleNames[e.kind]+'</span></div>'+
+    '<div class="figurefoot"><div><div class="subtle">'+battleNames[e.kind]+'</div><h3 style="font-size:20px">'+e.text+'</h3></div></div><div class="detail"><div class="pairline"><div class="flow">'+btn('pause',paused?'Play':'Pause','tiny')+btn('speed',speed+'× speed','tiny')+btn('next','Next signal','tiny')+'</div>'+btn('skip',frame===b.events.length-1?'Read dispatch →':'Skip to result','button')+'</div><div class="battlebar"><span class="smallcap">Action</span>'+meter(frame+1,b.events.length)+'</div></div></section>'+
+    '<section class="card">'+cardHead('Signal flags','Order of battle',b.initial.filter(u=>u.id>0).length+' company sail · '+b.initial.filter(u=>u.id<0).length+' enemy sail')+
+    (player?side(player):'')+(enemy?side(enemy):'')+'<div class="detail"><span class="tag">Recent signals</span><ul class="reportlist battlelog">'+b.events.slice(Math.max(0,frame-2),frame+1).reverse().map(e=>'<li>'+e.text+'</li>').join('')+'</ul></div></section></div>';
+}
+function ending() {
+  if(s.status==='playing') return '';
+  return '<section class="ending"><span class="tag">Campaign concluded · '+(s.month-1)+' months</span><h2>'+(s.status==='victory'?'Every lantern burns free.':'The last lantern goes dark.')+'</h2><p>'+(s.status==='victory'?'With the Crown flagship driven off, the pilots open the channel to the whole coast.':'The harbor chain gives way. The survivors carry the port’s story aboard the last fishing boats.')+' Your company won '+s.wins+' expeditions.</p><div class="flow">'+btn('new','Start another company','tiny')+'</div></section>';
+}
+function render() {
+  header();
+  const screens={Dockyard:dockyard,Officers:officers,Fleet:fleet,Chart:chart,Journal:journal,Battle:battleView};
+  $('#station').innerHTML=(page==='Battle'?'':ending())+screens[page]();
+}
+function visit(next) {
+  if(!tabs.includes(next)) return;
+  cancelAnimationFrame(raf);page=next;render();window.scrollTo(0,0);
+}
+function dialog(k,title,body) {
+  const d=$('#desk');
+  d.innerHTML='<div class="dialoghead"><div><div class="kicker">'+k+'</div><h2>'+title+'</h2></div>'+btn('close','×','close','aria-label="Close dialog"')+'</div><div class="dialogbody">'+body+'</div>';
+  if(!d.open) d.showModal();
+}
+function guide() {
+  dialog('The pilot’s companion','Field guide',
+    '<h3>Your first tide</h3><p>Kit seeks another officer, Ada patches the stolen cutter, and Bram scouts Tallow Reach. Keep these starting orders or revise them in the Dockyard. End month resolves the watch.</p>'+
+    '<h3>Put a crew to sea</h3><p>Open the Chart, choose a target and muster a watch. Click an officer below the chart to choose a ship and station. A skipper can work their specialty anywhere aboard. Other specialists need the matching station.</p>'+
+    '<h3>Win the free port</h3><p>Take the seals at Gull Narrows and Cinder Sound, then defeat the Crown at the Iron Gate. Recruit officers for more actions. Restore hull, crew and powder between raids. Build a brig at a tier II yard.</p>'+
+    '<h3>Mind the home watch</h3><p>In a warned attack month, guard a ship with an officer. Ships at sea cannot defend. Three early breaches can cost the port. Wages, repeated raids and unpaid hands erode loyalty. Give keepsakes at the Mess.</p>'+
+    '<p class="muted">Progress saves in this browser after each decision. Use 1–5 to change stations, Tab and Enter for controls, and Escape to close a sheet.</p>'+
+    '<div class="endbar">'+btn('new','New company…','tiny')+btn('close','Back to the watch','button')+'</div>');
+}
+function defaultOrder(job,old={}) {
+  return {job,ship:s.ships.some(b=>b.id===old.ship)?old.ship:s.ships[0]?.id,role:old.role||'Skipper',attr:old.attr||'leadership',type:old.type||'Cutter',target:old.target??s.target};
+}
+function startEdit(id,override={},choose=false) {
+  if(s.status!=='playing') return toast('The campaign has ended.');
+  const p=s.people.find(x=>x.id===id);
+  if(!p || p.hurt) return toast('This officer is recovering until next month.');
+  editId=p.id;edit={...defaultOrder(s.orders[id]?.job||'defend',s.orders[id]),...override,choose};editSheet();
+}
+function editSheet() {
+  const p=s.people.find(x=>x.id===editId),j=edit.job,b=s.ships.find(x=>x.id===edit.ship);
+  const c=orderCost(s,edit);
+  const hints={
+    repair:'Restore up to '+(12+Math.round(engineering(p)*.45))+' current hull. Maximum hull stays fixed.',
+    guns:b?'Add up to '+(3+Math.floor(engineering(p)/17))+' gun power. '+b.name+' has room for '+Math.max(0,fittingLimits(s,b).guns-b.guns)+' more at this yard.':'Choose a hull.',
+    armor:b?'Add up to '+(9+Math.floor(engineering(p)/5))+' max hull and 2 armor. Current yard limits: '+fittingLimits(s,b).max+' max hull and '+fittingLimits(s,b).armor+' armor.':'Choose a hull.',
+    supply:'Load up to 7 powder and muster '+(8+Math.floor(p.charisma/10))+' hands, within ship limits.',
+    build:'Launch a ship this month. Engineering sets its starting condition. Your tier '+s.yard+' yard has '+(s.yard+2-s.ships.length)+' free berths.',
+    yard:'Add a berth, unlock a larger ship class and restore one harbor integrity. Maximum tier III.',
+    recruit:Math.round(hireChance(p)*100)+'% chance to sign a new officer. Charisma also raises the quality of recruits.',
+    train:'Spend the month improving one attribute. High leadership helps. Gains taper as mastery rises.',
+    recon:'Improve information and initiative for this water. Intelligence and Lookouts gather more intel.',
+    raid:'Sail to '+waters[s.target].name+'. Each participating ship costs 2 coin in provisions. A ship with no appointed skipper follows its ranking officer.',
+    defend:'Keep this ship home against the warned raid in month '+s.alarm+'. A ship ordered to sea cannot guard the harbor.',
+    trade:'Earn '+(6+s.yard+Math.floor(p.charisma/9))+' coin by running the packet ferry.',
+    timber:'Bring in '+(5+Math.floor(engineering(p)/9))+' timber from the wreck strand.',
+  };
+  let body=edit.choose?field('editperson','Assign officer',s.people.filter(p=>!p.hurt).map(p=>[p.id,p.name+' · '+orderText(p)]),p.id):'<div class="inline">'+face(p)+'<span><strong>'+p.trait+'</strong><br><small>'+specialties[p.trait]+'</small></span></div>';
+  body+=field('job','Monthly order',Object.entries(jobs).map(([key,v])=>[key,v[0]]),j);
+  if(['repair','guns','armor','supply','raid','defend'].includes(j)) body+=field('ordership','Ship',s.ships.map(b=>[b.id,b.name+' · '+b.hp+'/'+b.max+' hull']),edit.ship);
+  if(['raid','defend'].includes(j)) body+=field('role','Shipboard station',roles.map(r=>[r,r]),edit.role);
+  if(j==='train') body+=field('attr','Attribute',attributes.map(a=>[a,cap(a)+' · '+p[a]]),edit.attr);
+  if(j==='build') body+=field('type','Hull to lay down',Object.entries(hulls).filter(([,h])=>h.level<=s.yard).map(([k,h])=>[k,k+' · '+h.max+' hull / '+h.guns+' guns']),edit.type);
+  if(j==='recon') body+=field('intel','Charted water',waters.map((w,i)=>[i,w.name]),edit.target);
+  body+=note(hints[j])+'<p class="muted" style="margin-top:9px">Loyalty '+p.loyalty+' · '+(p.id===s.captain?'Captain’s oath':Math.round(Math.max(0,49-p.loyalty)*.55)+'% refusal risk')+'</p>';
+  const noShip=!b && ['repair','guns','armor','supply','raid'].includes(j);
+  body+='<div class="endbar"><div><span class="smallcap">Order cost</span><br><b>'+c[0]+' coin · '+c[1]+' timber</b></div>'+btn('write','Set order','primary green',noShip?'disabled':'')+'</div>';
+  dialog('The monthly watch',p.name,body);
+}
+function shoreOrders() {
+  const available=s.people.filter(p=>!p.hurt);
+  const chips=[...available],b=best(s.ships,b=>b.max-b.hp);
+  function take(job,score,other) {
+    const p=best(chips,score);if(!p)return;
+    setOrder(s,p.id,defaultOrder(job,other));chips.splice(chips.indexOf(p),1);
+  }
+  if(s.month===s.alarm && s.ships.length) take('defend',p=>p.leadership,{ship:best(s.ships,b=>b.hp*b.guns).id});
+  if(b && b.hp<b.max) take('repair',engineering,{ship:b.id});
+  const dry=best(s.ships,b=>14-b.ammo+(b.capacity-b.crew)/3);
+  if(dry && (dry.ammo<7 || dry.crew<dry.capacity*.7)) take('supply',p=>p.charisma,{ship:dry.id});
+  if(!s.ships.length && s.coin>=30 && s.wood>=19) take('build',engineering,{type:'Cutter'});
+  if(s.people.length<6) take('recruit',p=>p.charisma,{});
+  if(chips.length>1 && s.rivals[s.target].intel<2) take('recon',p=>p.intelligence,{target:s.target});
+  for(const p of chips) setOrder(s,p.id,{job:s.wood<20 && p.engineering>=40?'timber':'trade'});
+}
+function processMonth() {
+  $('#desk').close();s.lastOrders=structuredClone(s.orders);endMonth(s);reportIndex=0;save();
+  if(s.battles.length) startReplay(0);else visit('Journal');
+}
+function startReplay(i) {
+  if(!s.battles[i]) return;
+  issue=i;replay=s.battles[i];page='Battle';frame=0;segment=0;previousTime=0;
+  paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  cancelAnimationFrame(raf);render();window.scrollTo(0,0);raf=requestAnimationFrame(tick);
+}
+function tick(now) {
+  if(page!=='Battle') return;
+  if(!paused && frame<replay.events.length-1) {
+    segment+=Math.min(180,previousTime?now-previousTime:0)*speed;
+    if(segment>=1800) {segment=0;frame++;$('#station').innerHTML=battleView();}
+  }
+  previousTime=now;raf=requestAnimationFrame(tick);
+}
+function advance() {
+  if(frame<replay.events.length-1) {frame++;segment=0;render();}
+  else if(issue+1<s.battles.length) startReplay(issue+1);else visit('Journal');
+}
+document.addEventListener('click',event=>{
+  const el=event.target.closest('[data-page],[data-act],[data-water]');
+  if(!el) return;
+  if(el.dataset.page) return visit(el.dataset.page);
+  if(el.dataset.water!==undefined) {s.target=Number(el.dataset.water);save();render();return;}
+  const act=el.dataset.act,id=Number(el.dataset.id),i=Number(el.dataset.index);
+  if(act==='close') return $('#desk').close();
+  if(act==='guide') return guide();
+  if(act==='new') return dialog('A new chapter','Found another company?','<p>This replaces the campaign saved in this browser.</p><div class="endbar">'+btn('close','Keep current company','button')+btn('restart','Start new campaign','primary')+'</div>');
+  if(act==='restart') {s=campaign(crypto.getRandomValues(new Uint32Array(1))[0]);who=s.captain;shipId=s.ships[0].id;$('#desk').close();save();return visit('Dockyard');}
+  if(act==='person') {who=id;return render();}
+  if(act==='boat') {shipId=id;return render();}
+  if(act==='edit') return startEdit(id);
+  if(act==='raidOrder') return startEdit(id,{job:'raid'});
+  if(act==='shipJob') {const p=best(s.people.filter(p=>!p.hurt),engineering);if(p)return startEdit(p.id,{job:el.dataset.job,ship:id||s.ships[0]?.id},true);return toast('All officers are in the infirmary.');}
+  if(act==='write') {setOrder(s,editId,defaultOrder(edit.job,edit));$('#desk').close();save();render();return toast('Order entered in the monthly watch.');}
+  if(act==='gift') {const t=gift(s,i,id);save();render();return toast(t||'Gift unavailable.');}
+  if(act==='report') {reportIndex=i;return render();}
+  if(act==='replay') return startReplay(i);
+  if(act==='pause') {paused=!paused;return render();}
+  if(act==='speed') {speed=speed===1?2:speed===2?4:1;return render();}
+  if(act==='next') return advance();
+  if(act==='skip') {if(frame<replay.events.length-1) {frame=replay.events.length-1;segment=0;return render();}return advance();}
+  if(s.status!=='playing') return toast('The campaign has ended.');
+  if(act==='shore') {shoreOrders();save();render();return toast('Shore work drafted. Every order can be revised.');}
+  if(act==='repeat') {for(const p of s.people) {const old=s.lastOrders?.[p.id];if(old && (!old.ship || s.ships.some(b=>b.id===old.ship))) setOrder(s,p.id,old);}save();render();return toast('Available officers resumed their previous orders.');}
+  if(act==='muster') {recommendRaid(s);save();render();return toast('Watch mustered. Review the shipboard stations below the chart.');}
+  if(act==='resolve') {
+    const cost=costs(),warnings=[];
+    if(cost[0]>s.coin || cost[1]>s.wood) warnings.push('The orders exceed your stores. Orders resolve in company-roll order and unfunded work is deferred.');
+    if(s.month===s.alarm && !expedition(s,'defend').length) warnings.push('Raiders arrive this month and no crewed ship is guarding the port.');
+    if(expedition(s).length && s.target===3 && !readyForGate(s)) warnings.push('The Crown passage is locked. This expedition cannot depart.');
+    if(warnings.length) return dialog('Before the tide turns','Review the watch',warnings.map(w=>note(w,true)).join('')+'<div class="endbar">'+btn('close','Revise orders','button')+btn('confirmMonth','Resolve anyway','primary')+'</div>');
+    return processMonth();
+  }
+  if(act==='confirmMonth') return processMonth();
+});
+document.addEventListener('change',e=>{
+  const id=e.target.id,v=e.target.value;
+  if(id==='water') {s.target=Number(v);save();render();return;}
+  if(id==='load') {s.load=v;save();render();return;}
+  if(id==='commander') {s.lead=Number(v);save();render();return;}
+  if(!$('#desk').open || !edit) return;
+  if(id==='editperson') editId=Number(v);
+  if(id==='job') edit.job=v;
+  if(id==='ordership') edit.ship=Number(v);
+  if(id==='role') edit.role=v;
+  if(id==='attr') edit.attr=v;
+  if(id==='type') edit.type=v;
+  if(id==='intel') edit.target=Number(v);
+  editSheet();document.getElementById(id)?.focus();
+});
+document.addEventListener('keydown',e=>{
+  if(e.altKey || e.ctrlKey || e.metaKey || $('#desk').open || /SELECT|INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  if(/^[1-5]$/.test(e.key)) {e.preventDefault();visit(tabs[Number(e.key)-1]);}
+});
+render();save();
+}
