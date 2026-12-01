@@ -58,7 +58,9 @@ globalThis.WickSound=(()=>{
       }
     }
     const revision=effectsRevision;
-    const ready=music || on?audio.resume():audio.suspend();
+    // With both channels disconnected the running output drains to digital silence.
+    // Suspending here freezes the last render quantum, including downstream meters.
+    const ready=music || on?audio.resume():undefined;
     play(music?mood:null);
     await ready;
     if(channel!=='music' && on && revision===effectsRevision) bell(440);

@@ -64,7 +64,7 @@ function observeAudio() {
   };
   document.addEventListener('click',e=>{probe.lastTrusted=e.isTrusted;},true);
   probe.rms=()=>{
-    if(!probe.meter || probe.meter.context.state!=='running') return 0;
+    if(!probe.meter) return 0;
     const values=new Float32Array(probe.meter.fftSize);probe.meter.getFloatTimeDomainData(values);
     return Math.sqrt(values.reduce((sum,v)=>sum+v*v,0)/values.length);
   };
