@@ -36,11 +36,17 @@ const loads={
   prize:'Prize rig · extra cargo room, slower helm and powder handling',
 };
 const shipNames = ['Wick Finch','Low Sunday','Copper Eel','Nightjar','Ragged Star','Second Bell','Undertow','Rookery'];
+const cleanName = (name,fallback) => typeof name==='string' && name.trim() ? name.trim() : fallback;
+const escapeText = value => String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
+function renameShip(s,id,name) {
+  const b=s.ships.find(b=>b.id===id);
+  if(b) b.name=cleanName(name,b.name);
+}
 function newShip(s, type, name) {
   const {max,guns,armor,handling,capacity} = hulls[type];
   const id = ++s.serial;
-  let registered=name||shipNames[(id-1)%shipNames.length];
-  if(s.ships?.some(b=>b.name===registered)) registered+=' '+id;
+  let registered=cleanName(name,shipNames[(id-1)%shipNames.length]);
+  if(!cleanName(name,'') && s.ships?.some(b=>b.name===registered)) registered+=' '+id;
   return {id,type,name:registered,max,hp:max,guns,armor,handling,capacity,crew:capacity,ammo:10};
 }
 function officer(s,name,trait,values,face) {
@@ -79,15 +85,16 @@ const jobs = {
   trade:['Run the ferry',0,0], timber:['Salvage timber',0,0],
 };
 const roles = ['Skipper','Lookout','Helm','Guns','Marines'];
-function campaign(seed=1731) {
+function campaign(seed=1731, captainName, shipName) {
   const s={seed:seed>>>0,serial:0,month:1,coin:35,wood:17,yard:1,fort:3,people:[],ships:[],cargo:[0],orders:{},
     lead:0,target:0,load:'passage',wind:0,rivals:waters.map((_,i)=>({power:i*3,losses:0,intel:0,damage:0,seized:false})),alarm:7,attacker:1,blockade:36,
     status:'playing',battles:[],history:[],wins:0};
-  const boat=newShip(s,'Cutter','Wick Finch'); boat.hp=46;boat.crew=19;boat.ammo=7;s.ships.push(boat);
-  s.people.push(officer(s,'Kit Rook','Lookout',[39,36,49,24,48,76],0),
+  const boat=newShip(s,'Cutter',cleanName(shipName,'Wick Finch')); boat.hp=46;boat.crew=19;boat.ammo=7;s.ships.push(boat);
+  s.people.push(officer(s,cleanName(captainName,'Kit Rook'),'Lookout',[39,36,49,24,48,76],0),
     officer(s,'Ada Flint','Helmsman',[29,30,34,58,25,54],1),
     officer(s,'Bram Kettle','Gunner',[27,54,22,27,23,39],2));
   s.captain=s.people[0].id;s.lead=s.captain;
+  s.people[0].loyalty=null;
   s.orders[s.captain]={job:'recruit'};
   s.orders[s.people[1].id]={job:'repair',ship:boat.id};
   s.orders[s.people[2].id]={job:'recon',target:0};
@@ -100,9 +107,11 @@ const readyForGate = s=>s.rivals[1].seized && s.rivals[2].seized;
 function gift(s,i,pid) {
   const p=s.people.find(x=>x.id===pid);
   if(!p || !Number.isInteger(i) || i<0 || i>=s.cargo.length || s.status!=='playing') return;
-  const [name,attr,amount]=treasureTypes[s.cargo.splice(i,1)[0]];
+  const [name,attr,amount]=treasureTypes[s.cargo[i]];
+  if(attr==='loyalty' && p.id===s.captain) return;
+  s.cargo.splice(i,1);
   p[attr]=clamp(p[attr]+amount,0,99);
-  p.loyalty=clamp(p.loyalty+(attr==='loyalty'?5:10),0,99);
+  if(p.id!==s.captain) p.loyalty=clamp(p.loyalty+(attr==='loyalty'?5:10),0,99);
   return name+' entrusted to '+p.name+'.';
 }
 function orderCost(s,o) {
@@ -112,6 +121,7 @@ function orderCost(s,o) {
 function setOrder(s,id,order) {
   const person=s.people.find(p=>p.id===Number(id));
   if(!person || person.hurt || s.status!=='playing' || !jobs[order.job]) return;
+  if(person.id===s.captain && order.job==='train' && order.attr==='loyalty') return;
   s.orders[id]={...order};
   if(order.job==='raid' && order.role==='Skipper') {
     for(const [key,other] of Object.entries(s.orders)) {
@@ -123,7 +133,7 @@ function recommendRaid(s) {
   const available=s.people.filter(p=>!p.hurt);
   const ships=s.ships.filter(b=>b.hp>0 && b.ammo>0 && b.crew>0).sort((a,b)=>b.hp*b.guns-a.hp*a.guns);
   for(const p of available) if(s.orders[p.id]?.job==='raid') s.orders[p.id]={job:'defend'};
-  const lead=best(available,p=>p.leadership+.15*p.loyalty);
+  const lead=best(available,p=>p.leadership-(p.id===s.captain?0:.15*Math.max(0,49-p.loyalty)));
   if(!lead || !ships.length) return;
   s.lead=lead.id;
   const remaining=available.filter(p=>p!==lead);
@@ -137,5 +147,5 @@ function recommendRaid(s) {
   const support=best(remaining,p=>['Gunner','Loader','Helmsman','Boarder'].includes(p.trait)?100+p.combat:p.combat);
   if(support) setOrder(s,support.id,{job:'raid',ship:ships[0].id,role:support.trait==='Helmsman'?'Helm':['Gunner','Loader'].includes(support.trait)?'Guns':'Marines'});
 }
-globalThis.WickCompany=Object.freeze({attributes,clamp,sum,best,roll,integer,specialties,hulls,fittingLimits,loads,newShip,officer,recruit,treasureTypes,waters,pilots,channels,jobs,roles,campaign,commandLimit,engineering,hireChance,readyForGate,gift,orderCost,setOrder,recommendRaid});
+globalThis.WickCompany=Object.freeze({attributes,clamp,sum,best,roll,integer,specialties,hulls,fittingLimits,loads,newShip,renameShip,escapeText,officer,recruit,treasureTypes,waters,pilots,channels,jobs,roles,campaign,commandLimit,engineering,hireChance,readyForGate,gift,orderCost,setOrder,recommendRaid});
 }

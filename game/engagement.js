@@ -48,7 +48,7 @@ function prospects(s,index) {
   const estimate = (units,friendly)=>sum(units,u=>{
     const readiness=(.4+.6*u.ship.crew/u.ship.capacity)*Math.min(1,u.ship.ammo/5);
     const gunnery=1+(at(u,'Gunner','Guns')?.16:0)+(at(u,'Helmsman','Helm')?.11:0)+(at(u,'Loader','Guns')?.18:0);
-    const cohesion=friendly?(1-refusal(command,u))*(.72+u.skipper.loyalty*.003):1;
+    const cohesion=friendly?(1-refusal(command,u))*(u.skipper.id===s.captain?1:.72+u.skipper.loyalty*.003):1;
     return Math.sqrt(u.ship.hp)*(u.ship.guns+u.ship.armor)*readiness*gunnery*cohesion;
   });
   const ratio=estimate(fleet,true)/estimate(enemy,false)*(1+s.rivals[index].intel*.035);
@@ -56,10 +56,10 @@ function prospects(s,index) {
 }
 function commandWatch(s,allies) {
   const lead=allies.flatMap(u=>u.stations.map(x=>x.p)).find(p=>p.id===s.lead) || best(allies.map(u=>u.skipper),p=>p.leadership);
-  return {lead,flagship:allies.find(u=>u.stations.some(x=>x.p===lead)),overload:Math.max(0,allies.length-commandLimit(lead))};
+  return {lead,captain:s.captain,flagship:allies.find(u=>u.stations.some(x=>x.p===lead)),overload:Math.max(0,allies.length-commandLimit(lead))};
 }
 function refusal(command,u) {
-  return u===command.flagship?0:clamp(command.overload*.21+(42-u.skipper.loyalty)*.009,0,.8);
+  return u===command.flagship || u.skipper.id===command.captain?0:clamp(command.overload*.21+(42-u.skipper.loyalty)*.009,0,.8);
 }
 function fight(s,allies,index,defense=false) {
   const enemy=enemyFleet(s,index,defense),all=[...allies,...enemy];
@@ -73,7 +73,8 @@ function fight(s,allies,index,defense=false) {
   const scout=best(allies,u=>station(u,'Lookout').intelligence+(at(u,'Lookout','Lookout')?18:0));
   log('sight',initiative?(scout?station(scout,'Lookout').name:'Shore watch')+' reads the sails first. Free opening volley.':enemy[0].skipper.name+' catches the weather gauge. Enemy fires first.');
   for(const u of allies) {
-    u.nerve=44+u.skipper.loyalty*.42+(lead?.leadership||0)*.27+(at(u,'Fearless')?20:0)-overload*13;
+    const resolve=u.skipper.id===s.captain?78:44+u.skipper.loyalty*.42-overload*13;
+    u.nerve=resolve+(lead?.leadership||0)*.27+(at(u,'Fearless')?20:0);
     if(u!==command.flagship && roll(s)<refusal(command,u)) {
       u.away=true;log('retreat',u.skipper.name+' breaks formation and refuses the signal.',u);
     }
@@ -154,7 +155,7 @@ function fight(s,allies,index,defense=false) {
       if(p.id!==s.captain && roll(s)<.26) history.dead.push(p.id);
       else history.injured.push(p.id);
     }
-    p.loyalty=clamp(p.loyalty+(history.won?2:-4),1,99);
+    if(p.id!==s.captain) p.loyalty=clamp(p.loyalty+(history.won?2:-4),1,99);
     p.combat=clamp(p.combat+(roll(s)<.45?1:0),1,99);
   }
   log('end',history.won?'The water is yours. Haul the prizes aboard.':'The expedition falls back. The enemy holds the water.');

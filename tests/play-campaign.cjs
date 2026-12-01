@@ -31,6 +31,9 @@ async function play() {
       captures.push(target);
     }
     await page.goto(pathToFileURL(path.resolve(__dirname,'../game/index.html')).href+'?seed='+seed);
+    await page.getByLabel('Captain’s name').fill('Maren Vale');
+    await page.getByLabel('Name of the stolen cutter').fill('Saffron Lark');
+    await page.getByRole('button',{name:'Found company'}).click();
     let company=await state(),developed=false,chart=false,officers=false;
     while(company.status==='playing' && company.month<=36) {
       const desired=structuredClone(company);plan(desired,'balanced');
@@ -40,7 +43,7 @@ async function play() {
         await capture('officers-month-'+company.month);officers=true;
       }
       if(company.cargo.length) {
-        const loyal=company.people.filter(p=>!p.hurt).sort((a,b)=>a.loyalty-b.loyalty)[0];
+        const loyal=company.people.filter(p=>!p.hurt && p.id!==company.captain).sort((a,b)=>a.loyalty-b.loyalty)[0];
         if(loyal) {await go('Officers');await click('person',loyal.id);await click('gift');}
       }
       await go('Dockyard');
@@ -51,6 +54,7 @@ async function play() {
         if(o.role) await select('role',o.role);
         if(o.attr) await select('attr',o.attr);
         if(o.type) await select('type',o.type);
+        if(o.job==='build' && company.ships.length===1) await page.getByLabel('Launch name').fill('Evening Heron');
         if(o.target!==undefined) await select('intel',o.target);
         await click('write');
       }

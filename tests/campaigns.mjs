@@ -15,7 +15,7 @@ export function plan(s,policy) {
     setOrder(s,p.id,{job,...extra});booked.add(p.id);gold-=cost[0];wood-=cost[1];return p;
   }
   const byEng=p=>p.engineering+(p.trait==='Shipwright'?20:0);
-  if(policy!=='no gifts' && s.cargo.length) gift(s,0,best(officers,p=>100-p.loyalty)?.id);
+  if(policy!=='no gifts' && s.cargo.length) gift(s,0,best(officers.filter(p=>p.id!==s.captain),p=>100-p.loyalty)?.id);
   const target=s.rivals[1].seized?(s.rivals[2].seized?3:2):1;
   const threatened=s.month===s.alarm;
   const early=policy==='training' && s.month<=4;
@@ -30,7 +30,7 @@ export function plan(s,policy) {
     const job=threatened?'defend':'raid';
     let limit=policy==='overextended'?99:commandLimit(best(officers,p=>p.leadership));
     for(const b of (threatened?ships:healthy).slice(0,limit)) {
-      const p=use(job,p=>policy==='overextended'?-p.leadership:p.leadership+.1*p.loyalty,{ship:b.id,role:'Skipper'});
+      const p=use(job,p=>policy==='overextended'?-p.leadership:p.leadership-(p.id===s.captain?0:.1*Math.max(0,49-p.loyalty)),{ship:b.id,role:'Skipper'});
       if(p && booked.size===1) s.lead=p.id;
     }
     if(officers.length-booked.size>=2 && healthy.length) use(job,p=>p.combat+(p.trait==='Gunner'?40:0),{ship:healthy[0].id,role:'Guns'});
@@ -71,9 +71,10 @@ function run(seed,policy) {
     refused+=report.lines.filter(l=>l.includes('refused')||l.includes('deserted')).length;
     routs+=s.battles.reduce((n,b)=>n+b.events.filter(e=>e.kind==='retreat' && e.from>0).length,0);
     peak=Math.max(peak,s.ships.length);
-    assert(s.coin>=0 && s.wood>=0 && new Set(s.people.map(p=>p.id)).size===s.people.length);
+    const ids=[...s.people,...s.ships].map(entity=>entity.id);
+    assert(s.coin>=0 && s.wood>=0 && new Set(ids).size===ids.length && ids.every(id=>id>0 && id<=s.serial));
     assert(s.ships.every(b=>b.hp>0 && b.hp<=b.max && b.ammo>=0 && b.crew>=0));
-    assert(s.people.every(p=>attributes.every(a=>p[a]>=1 && p[a]<=99)));
+    assert(s.people.every(p=>attributes.every(a=>a==='loyalty' && p.id===s.captain?p[a]===null:p[a]>=1 && p[a]<=99)));
   }
   return {status:s.status,months:s.month-1,sunk,refused,routs,peak};
 }

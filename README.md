@@ -4,7 +4,7 @@
 [![Competition rank](https://make.fun/badge/best-pirate-game-20261130-1000/taylorzy/best-pirate-game-20261130-1000/rank.svg)](https://make.fun/bounty/best-pirate-game-20261130-1000/leaderboard)
 [![Competition reward](https://make.fun/badge/best-pirate-game-20261130-1000/taylorzy/best-pirate-game-20261130-1000/reward.svg)](https://make.fun/bounty/best-pirate-game-20261130-1000)
 
-Kit Rook has stolen a damaged cutter. The derelict lantern dockyard offers shelter, but the Crown holds the Iron Gate. Each month you decide which officers repair the fleet, recruit, train, raid or guard the harbor. Take the seals at Gull Narrows and Cinder Sound to challenge the blockade.
+You have stolen a damaged cutter. Sign the articles with your captain’s name and the name painted on its stern, or sail as Kit Rook aboard Wick Finch. The derelict lantern dockyard offers shelter, but the Crown holds the Iron Gate. Each month you decide which officers repair the fleet, recruit, train, raid or guard the harbor. Take the seals at Gull Narrows and Cinder Sound to challenge the blockade.
 
 ## Play offline
 
@@ -15,6 +15,12 @@ Extract the files into one folder and open `game/index.html` in desktop Chrome. 
 3. Choose **End month**. Watch, accelerate or skip the battle replay, then inspect the Journal for expenditure, casualties, rewards and the next threat.
 
 Use the **1–5** keys to change stations and **Escape** to close an order sheet. The Field guide explains command capacity, ship fittings, weather, treasure and home defense.
+
+Name a new hull when laying its keel. Use **Fleet → Rename ship** to enter a new name for any vessel, including a captured prize. Earlier dispatches and battle replays keep the names used at the time. To start over, choose **New company** in the Field guide and sign fresh articles. Cancelling keeps your saved campaign.
+
+Your captain can be wounded, lose a ship or retreat under fire. Loyalty belongs to sworn officers. Reserve loyalty keepsakes for them and give skill-enhancing instruments to any officer who needs them.
+
+Use **Music** and **SFX** independently in port or on the battle deck. A lilting dockyard tune gives way to a drum and reed call at sea. Both scores and all deck sounds are synthesized locally and start only when you turn them on.
 
 ## Reproduce the local package
 

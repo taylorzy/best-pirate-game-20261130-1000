@@ -1,10 +1,11 @@
 // A short struck-bell motif and deck noises, synthesized on the listener's device.
 globalThis.WickSound=(()=>{
-  let audio,bus,noise,on=false;
+  let audio,bus,noise,play,on=false,music=false,mood='port';
   function start() {
     if(audio) return;
     audio=new AudioContext();
     bus=audio.createGain();bus.gain.value=.42;bus.connect(audio.destination);
+    play=globalThis.WickMusic.player(audio);
     noise=audio.createBuffer(1,audio.sampleRate,audio.sampleRate);
     const samples=noise.getChannelData(0);let rand=7907;
     for(let i=0;i<samples.length;i++) {
@@ -41,9 +42,18 @@ globalThis.WickSound=(()=>{
     if(kind==='sight') {tone(392,0,.25,.14,'triangle');tone(523,.19,.31,.12,'triangle');}
     if(kind==='victory') [293.66,349.23,392,440,587.33].forEach((n,i)=>bell(n,i*.19));
   }
-  async function toggle() {
-    if(on) {on=false;await audio.suspend();return false;}
-    start();await audio.resume();on=true;bell(440);return true;
+  async function toggle(channel) {
+    start();
+    if(channel==='music') music=!music;
+    else on=!on;
+    bus.gain.value=on?.42:0;
+    play(music?mood:null);
+    if(music || on) await audio.resume();
+    if(channel!=='music' && on) bell(440);
   }
-  return Object.freeze({cue,toggle,get enabled(){return on;}});
+  function setMood(next) {
+    mood=next;
+    if(music) play(mood);
+  }
+  return Object.freeze({cue,toggle,setMood,get enabled(){return on;},get music(){return music;}});
 })();

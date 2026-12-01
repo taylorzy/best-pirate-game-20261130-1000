@@ -58,6 +58,7 @@ function domestic(s,p,o,lines) {
   const eng=engineering(p);
   const limit=b?fittingLimits(s,b):null;
   const tell=t=>lines.push(p.name+' · '+t);
+  if(o.job==='train' && o.attr==='loyalty' && p.id===s.captain) return tell('The captain needs no loyalty training. Coin kept.');
   if(['repair','guns','armor','supply'].includes(o.job) && !b) return tell('No ship available for the work.');
   if(o.job==='build' && (s.yard<hulls[o.type||'Cutter'].level || s.ships.length>=s.yard+2)) return tell('The slip is too small or the berths are full.');
   if(o.job==='yard' && s.yard===3) return tell('The yard has all three slips.');
@@ -74,7 +75,7 @@ function domestic(s,p,o,lines) {
     case 'armor': {const n=Math.max(0,Math.min(limit.max-b.max,9+Math.floor(eng/5)));const armor=Math.max(0,Math.min(2,limit.armor-b.armor));b.max+=n;b.hp+=Math.ceil(n/2);b.armor+=armor;tell(b.name+' gains '+n+' max hull and '+armor+' armor.');break;}
     case 'supply': b.ammo=Math.min(14,b.ammo+7);b.crew=Math.min(b.capacity,b.crew+8+Math.floor(p.charisma/10));tell('Mustered '+b.crew+'/'+b.capacity+' hands and '+b.ammo+' powder on '+b.name+'.');break;
     case 'build': {
-      const ship=newShip(s,o.type||'Cutter');ship.hp=Math.round(ship.max*(.7+Math.min(eng,100)*.003));s.ships.push(ship);
+      const ship=newShip(s,o.type||'Cutter',o.name);ship.hp=Math.round(ship.max*(.7+Math.min(eng,100)*.003));s.ships.push(ship);
       tell('Launched '+ship.name+', a '+ship.type.toLowerCase()+' with '+ship.hp+' hull.');break;
     }
     case 'yard': s.yard++;s.fort=Math.min(5,s.fort+1);tell('Raised the yard to tier '+s.yard+'. Larger hulls and richer ferry traffic.');break;
@@ -143,8 +144,8 @@ function endMonth(s) {
   const income=8+3*s.yard,upkeep=s.people.length+Math.max(0,s.ships.length-1)*2;
   s.coin+=income-upkeep;s.wood+=3+s.yard;
   if(s.coin<0) {
-    for(const p of s.people) p.loyalty=Math.max(1,p.loyalty-6);
-    s.coin=0;lines.push('Unpaid wages. Every officer loses 6 loyalty.');
+    for(const p of s.people) if(p.id!==s.captain) p.loyalty=Math.max(1,p.loyalty-6);
+    s.coin=0;lines.push('Unpaid wages. Sworn officers lose 6 loyalty.');
   }
   for(const p of s.people) {
     if(p.hurt) p.hurt--;

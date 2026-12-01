@@ -24,6 +24,7 @@ async function inspect(browser,address,captureDir,offline) {
   };
   try {
     await page.goto(address+'?seed=1731');
+    await page.getByRole('button',{name:'Found company'}).click();
     await page.getByRole('heading',{name:'Lantern Dockyard'}).waitFor();
     assert.equal((await state()).ships[0].hp,46);
     await snap('1-lantern-dockyard');

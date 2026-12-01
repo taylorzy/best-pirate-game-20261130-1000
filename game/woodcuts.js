@@ -8,7 +8,7 @@ const group=(transform,body,style='')=>'<g transform="'+transform+'" '+style+'>'
 const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
 function noise(i,k=1) {const x=Math.sin(i*42.917+k*76.13)*43758.545;return x-Math.floor(x);}
 function plate(label,body,view='0 0 900 480') {
-  return '<svg class="plate" viewBox="'+view+'" role="img" aria-label="'+label+'" preserveAspectRatio="xMidYMid slice">'+body+'</svg>';
+  return '<svg class="plate" viewBox="'+view+'" role="img" aria-label="'+globalThis.WickCompany.escapeText(label)+'" preserveAspectRatio="xMidYMid slice">'+body+'</svg>';
 }
 const bird=(x,y,k)=>group('translate('+x+' '+y+') scale('+k+')',path('M-14 0 Q-6 -5 0 2 Q5 -8 15 -7 Q5 -3 1 6 Q-6 1 -14 0',ink));
 function mast(x,base,height,wide,color,mark,reef=false) {
@@ -180,7 +180,7 @@ function dockyardPlate(s) {
   out+=mooringRope(717,448,.95)+barrel(795,425,1.06)+barrel(825,419,.89);
   out+=group('translate(851 408) rotate(-10)',path('M-28 -24 l35 -6 33 14 -37 8z','#c7985e',ink,2)+path('M-28 -24 l31 16 v46 l-31 -15z','#9d744c',ink,2)+path('M3 -8 l37 -8 v42 l-37 12z','#72563e',ink,2)+line('M7 -3 l27 23 M34 -10 l-27 39 M-23 -18 l22 43',ink,3));
   out+=group('translate(885 467) rotate(-9)',repeat(9,i=>line('M'+(-i*4)+' -2 q15 -9 22 -39','#bba478',1.5))+repeat(6,i=>line('M'+(-i*4)+' '+(-i*4)+' l30 -7','#c4ad80',1.3)));
-  return plate('Woodcut of the Wick Finch and the lantern dockyard at sunset',out);
+  return plate('Lantern dockyard at sunset'+(b?' with '+s.ships.slice(0,2).map(ship=>ship.name).join(' and ')+' at anchor':''),out);
 }
 function signalCoast(battle) {
   let out='';
@@ -267,7 +267,7 @@ function battlePlate(battle,event) {
     [...poses].map(([id,p])=>{const unit=frame.find(u=>u.id===id),mx=8+p.x*.127,my=19+(p.y-120)*.14;
       return !unit.hp || unit.away?line('M'+(mx-2)+' '+(my-2)+' l4 4 m-4 0 4 -4','#8d7056',1.2):
         group('translate('+mx+' '+my+') rotate('+(id>0?72:-75)+')',path('M0 -5 l3 5 -1 4h-4l-1 -4z',id>0?deep:red));}).join('')+'</g>';
-  return plate('Engagement in Wickwater, illustrated from the battle log',out+range);
+  return plate(battle.name+' · '+allies.map(b=>b.name).join(', ')+' engaging '+foes.map(b=>b.name).join(', '),out+range);
 }
 function animateEngagement(svg,t) {
   if(!svg) return;
@@ -344,7 +344,7 @@ function chartPlate(s,watch=[]) {
   out+=group('translate(773 391)',repeat(8,i=>group('rotate('+i*45+')',path('M0 -37 l6 34 -6 -5 -6 5Z',i%2?coast:seaInk,seaInk,1)+path('M0 -37 v29 l-6 5z',paper)))+circle(0,0,4,ink)+label(0,-43,'N',13));
   out+=label(548,441,'T H E   L A N T E R N   S E A',15,seaInk)+group('translate(43 422)',line('M0 0h80 M0 -4v8 m20 -7v6 m20 -7v8 m20 -7v6 m20 -7v8',seaInk,1.4)+
     '<text y="17" fill="'+seaInk+'" font-family="Georgia" font-size="10">0 &nbsp; · &nbsp; 20 leagues</text>');
-  return plate('Pilot chart of the four waters and the selected expedition route',out);
+  return plate('Pilot chart of the four waters'+(fleet.length?' · '+fleet.slice(0,3).map(b=>b.name).join(', ')+' on the selected passage':''),out);
 }
 function portrait(face=0) {
   const n=face%12,kind=n%6,skin=['#c59269','#ab795c','#cf9668','#a97554','#cf986c','#9f7158'][kind];
